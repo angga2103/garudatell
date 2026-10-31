@@ -3515,18 +3515,31 @@ def download_sop_paket_data():
 @user_bp.route('/download/apk')
 @user_bp.route('/download/app')
 def download_apk():
-    """Mengunduh file resmi APK Android IPAY."""
+    """
+    Mengunduh file resmi APK Android IPAY versi terbaru.
+    Prioritas:
+    1. Mencari file APK lokal terbaru di app/static/apk/ berdasarkan mtime (waktu modifikasi teranyar).
+    2. Fallback build lokal Flutter jika ada.
+    3. Fallback direct binary asset GitHub Releases (langsung trigger download file, tanpa buka web repo).
+    """
     apk_dir = os.path.join(BASE_DIR, 'app', 'static', 'apk')
+    os.makedirs(apk_dir, exist_ok=True)
 
-    # Cari nama file APK yang tersedia di static
-    candidate_files = ['IPAY.apk', 'IPAY-release.apk', 'app-release.apk']
     selected_filename = None
-    for name in candidate_files:
-        if os.path.isfile(os.path.join(apk_dir, name)):
-            selected_filename = name
-            break
+    latest_mtime = 0
 
-    # Fallback jika belum ada di static tapi ada di build flutter lokal
+    # 1. Cari seluruh file APK di app/static/apk dan pilih yang paling baru berdasarkan mtime
+    if os.path.isdir(apk_dir):
+        for fname in os.listdir(apk_dir):
+            if fname.lower().endswith('.apk'):
+                fpath = os.path.join(apk_dir, fname)
+                if os.path.isfile(fpath):
+                    mtime = os.path.getmtime(fpath)
+                    if mtime > latest_mtime:
+                        latest_mtime = mtime
+                        selected_filename = fname
+
+    # 2. Fallback jika belum ada di static tapi ada di build flutter lokal
     if not selected_filename:
         build_paths = [
             os.path.join(BASE_DIR, 'mobile-flutter', 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk'),
@@ -3534,24 +3547,29 @@ def download_apk():
         ]
         for bp in build_paths:
             if os.path.isfile(bp):
-                os.makedirs(apk_dir, exist_ok=True)
                 import shutil
-                shutil.copy2(bp, os.path.join(apk_dir, 'IPAY.apk'))
+                dest = os.path.join(apk_dir, 'IPAY.apk')
+                shutil.copy2(bp, dest)
                 selected_filename = 'IPAY.apk'
                 break
 
+    # 3. Fallback jika file lokal belum tersedia sama sekali di VPS:
+    # Arahkan langsung ke direct binary download rilis terbaru (bukan ke halaman web repo/releases)
     if not selected_filename:
-        from flask import flash, redirect
-        flash('File APK resmi sedang disiapkan di server. Silakan coba beberapa saat lagi.', 'warning')
-        return redirect('/')
+        direct_raw_apk_url = 'https://github.com/angga2103/ipayHybirdapk/releases/latest/download/IPAY-release.apk'
+        return redirect(direct_raw_apk_url, code=302)
 
-    return send_from_directory(
+    response = send_from_directory(
         apk_dir,
         selected_filename,
         as_attachment=True,
         download_name='IPAY.apk',
         mimetype='application/vnd.android.package-archive'
     )
+    # Header optimasi download mobile
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @user_bp.route('/docs/sop-paket-data')
