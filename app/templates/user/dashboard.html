@@ -870,25 +870,28 @@
     .modal-lainnya-overlay.show { display: block; opacity: 1; }
     .modal-lainnya-sheet {
         position: fixed;
-        bottom: -100%;
+        bottom: 0;
         left: 50%;
-        transform: translateX(-50%);
+        transform: translate(-50%, 105%);
         width: 100%;
         max-width: 600px;
         background: #f8fafc;
         border-radius: 28px 28px 0 0;
         z-index: 99999;
-        transition: bottom 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s;
+        transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, visibility 0.35s;
         max-height: 85vh;
-        display: flex;
+        display: none;
         flex-direction: column;
         box-shadow: 0 -10px 40px rgba(0,0,0,0.25);
         visibility: hidden;
+        opacity: 0;
         pointer-events: none;
     }
     .modal-lainnya-sheet.show { 
-        bottom: 0; 
+        display: flex;
+        transform: translate(-50%, 0); 
         visibility: visible;
+        opacity: 1;
         pointer-events: auto;
     }
     .modal-lainnya-header {
@@ -1150,7 +1153,7 @@
     </div>
     <div class="top-actions">
         <div class="date-pill" id="teks-tanggal">Hari Ini</div>
-        <a href="/notifikasi" class="bell-btn" title="Pusat Notifikasi">
+        <a href="/notifikasi" onclick="event.preventDefault(); bukaModalNotifikasi();" class="bell-btn" title="Pusat Notifikasi">
             <i class="fas fa-bell"></i>
             <div class="bell-dot" id="header-bell-dot" style="{% if not unread_notif_count or unread_notif_count <= 0 %}display: none;{% endif %}">
                 {{ unread_notif_count if unread_notif_count and unread_notif_count <= 99 else ('99+' if unread_notif_count else '') }}
@@ -1499,7 +1502,7 @@
 <!-- MODAL SEMUA LAYANAN LENGKAP (BOTTOM SHEET) -->
 <!-- ============================================================= -->
 <div id="modalLainnyaOverlay" class="modal-lainnya-overlay" onclick="tutupModalLainnya()"></div>
-<div id="modalLainnyaSheet" class="modal-lainnya-sheet">
+<div id="modalLainnyaSheet" class="modal-lainnya-sheet" style="display: none;">
     <div class="modal-lainnya-header">
         <div class="header-left">
             <div class="icon-circle"><i class="fas fa-th-large"></i></div>
@@ -1680,7 +1683,7 @@
 <!-- MODAL PUSAT NOTIFIKASI (BOTTOM SHEET) -->
 <!-- ============================================================= -->
 <div class="modal-lainnya-overlay" id="modalNotifOverlay" onclick="tutupModalNotifikasi()"></div>
-<div class="modal-lainnya-sheet" id="modalNotifSheet">
+<div class="modal-lainnya-sheet" id="modalNotifSheet" style="display: none;">
     <div class="modal-lainnya-header" style="padding: 18px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: white; border-radius: 28px 28px 0 0;">
         <div style="display: flex; align-items: center; gap: 10px;">
             <div style="width: 36px; height: 36px; border-radius: 10px; background: #e6f7f5; color: #00877a; display: flex; align-items: center; justify-content: center; font-size: 16px;">
@@ -1763,13 +1766,26 @@
 <script>
     // Modal Notifikasi
     function bukaModalNotifikasi() {
-        document.getElementById('modalNotifOverlay').classList.add('show');
-        document.getElementById('modalNotifSheet').classList.add('show');
+        var overlay = document.getElementById('modalNotifOverlay');
+        var sheet = document.getElementById('modalNotifSheet');
+        if (overlay) overlay.classList.add('show');
+        if (sheet) {
+            sheet.style.display = 'flex';
+            void sheet.offsetHeight;
+            sheet.classList.add('show');
+        }
         if (window.requestNotifPermissionOnce) window.requestNotifPermissionOnce();
     }
     function tutupModalNotifikasi() {
-        document.getElementById('modalNotifOverlay').classList.remove('show');
-        document.getElementById('modalNotifSheet').classList.remove('show');
+        var overlay = document.getElementById('modalNotifOverlay');
+        var sheet = document.getElementById('modalNotifSheet');
+        if (overlay) overlay.classList.remove('show');
+        if (sheet) {
+            sheet.classList.remove('show');
+            setTimeout(function() {
+                if (!sheet.classList.contains('show')) sheet.style.display = 'none';
+            }, 350);
+        }
     }
 
     async function tandaiSemuaDibacaDashboard() {
@@ -1795,12 +1811,25 @@
 
     // Modal Lainnya
     function bukaModalLainnya() {
-        document.getElementById('modalLainnyaOverlay').classList.add('show');
-        document.getElementById('modalLainnyaSheet').classList.add('show');
+        var overlay = document.getElementById('modalLainnyaOverlay');
+        var sheet = document.getElementById('modalLainnyaSheet');
+        if (overlay) overlay.classList.add('show');
+        if (sheet) {
+            sheet.style.display = 'flex';
+            void sheet.offsetHeight;
+            sheet.classList.add('show');
+        }
     }
     function tutupModalLainnya() {
-        document.getElementById('modalLainnyaOverlay').classList.remove('show');
-        document.getElementById('modalLainnyaSheet').classList.remove('show');
+        var overlay = document.getElementById('modalLainnyaOverlay');
+        var sheet = document.getElementById('modalLainnyaSheet');
+        if (overlay) overlay.classList.remove('show');
+        if (sheet) {
+            sheet.classList.remove('show');
+            setTimeout(function() {
+                if (!sheet.classList.contains('show')) sheet.style.display = 'none';
+            }, 350);
+        }
     }
 
     // Format Pesan Notifikasi (Parse Markdown **bold**, fallback {Name}, dan batas garis)

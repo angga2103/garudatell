@@ -3515,6 +3515,12 @@ def download_sop_paket_data():
 @user_bp.route('/download/apk')
 @user_bp.route('/download/app')
 def download_apk():
+    # 0. Trigger background sync otomatis jika rilis baru tersedia di GitHub (non-blocking)
+    try:
+        from app.services.apk_sync_service import trigger_background_sync_if_needed
+        trigger_background_sync_if_needed(interval_seconds=3600)
+    except Exception:
+        pass
     """
     Mengunduh file resmi APK Android IPAY versi terbaru.
     Prioritas:

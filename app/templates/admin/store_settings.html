@@ -593,6 +593,74 @@
     </form>
 </div>
 
+<!-- KARTU SINKRONISASI APK ANDROID RESMI -->
+<div class="settings-card" style="margin-top: 24px; border: 1.5px solid #bbf7d0; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+    <div class="card-header" style="background: linear-gradient(135deg, #00877a, #006056); color: white; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 38px; height: 38px; background: rgba(255,255,255,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                <i class="fab fa-android"></i>
+            </div>
+            <div>
+                <h3 style="margin: 0; font-size: 15px; font-weight: 800;">Aplikasi Resmi Android IPAY (APK)</h3>
+                <p style="margin: 2px 0 0 0; font-size: 11px; opacity: 0.9;">Sinkronisasi otomatis rilis GitHub Actions ke server domain ipay.my.id</p>
+            </div>
+        </div>
+        <span style="background: rgba(255,255,255,0.25); font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 20px;">
+            {{ apk_info.tag_name if apk_info and apk_info.tag_name else 'v1.0.6' }}
+        </span>
+    </div>
+
+    <div style="padding: 20px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+                <div style="font-size: 11px; font-weight: 700; color: #64748b;">Versi Aktif di Server:</div>
+                <div style="font-size: 15px; font-weight: 900; color: #00877a; margin-top: 3px;">
+                    <i class="fas fa-tag"></i> {{ apk_info.tag_name if apk_info and apk_info.tag_name else 'v1.0.6' }}
+                </div>
+            </div>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+                <div style="font-size: 11px; font-weight: 700; color: #64748b;">Ukuran File APK:</div>
+                <div style="font-size: 15px; font-weight: 900; color: #334155; margin-top: 3px;">
+                    <i class="fas fa-file-archive"></i>
+                    {% if apk_info and apk_info.size %}
+                        {{ "%.2f"|format(apk_info.size / 1024 / 1024) }} MB
+                    {% else %}
+                        27.76 MB (v1.0.6)
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;">
+                <div style="font-size: 11px; font-weight: 700; color: #64748b;">Terakhir Disinkronkan:</div>
+                <div style="font-size: 13px; font-weight: 800; color: #475569; margin-top: 5px;">
+                    <i class="far fa-clock"></i> {{ apk_info.synced_at if apk_info and apk_info.synced_at else 'Baru saja' }}
+                </div>
+            </div>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 14px; margin-bottom: 16px; font-size: 12px; color: #166534; line-height: 1.5;">
+            <strong><i class="fas fa-magic"></i> Sistem Sinkronisasi Otomatis Aktif (Zero-Touch):</strong>
+            <p style="margin: 4px 0 0 0;">
+                Server secara berkala mendeteksi rilis build baru dari GitHub Actions (<code>angga2103/ipayHybirdapk</code>) di latar belakang secara otomatis. Pengguna yang mengklik tombol unduh di website selalu menerima APK terbaru melalui URL domain resmi <code>https://ipay.my.id/download/apk</code> tanpa pernah diarahkan ke halaman GitHub Releases.
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <form action="{{ url_for('admin.sync_apk_action') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Tarik dan perbarui file APK terbaru dari GitHub ke server sekarang?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
+                <button type="submit" style="background: linear-gradient(135deg, #00877a, #006056); color: white; border: none; padding: 10px 18px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,135,122,0.25);">
+                    <i class="fas fa-sync-alt"></i> Sinkronkan APK Sekarang (Manual 1-Klik)
+                </button>
+            </form>
+
+            <a href="/download/apk" target="_blank" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 10px 16px; border-radius: 10px; font-size: 12px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                <i class="fas fa-download"></i> Tes Unduh File APK
+            </a>
+        </div>
+    </div>
+</div>
+
 <script>
     function copyWebhookData(elementId) {
         var el = document.getElementById(elementId);

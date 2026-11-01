@@ -4009,6 +4009,12 @@ def store_settings():
     dana_device_token = get_dana_device_token()
     dana_webhook_url = request.host_url.rstrip('/') + '/api/callback/dana-mutasi'
 
+    try:
+        from app.services.apk_sync_service import get_current_cached_version
+        apk_info = get_current_cached_version()
+    except Exception:
+        apk_info = {}
+
     return render_template('admin/store_settings.html',
                            store=store,
                            manual_depo=manual_depo,
@@ -4016,7 +4022,23 @@ def store_settings():
                            dana_device_status=dana_device_status,
                            dana_device_token=dana_device_token,
                            dana_webhook_url=dana_webhook_url,
+                           apk_info=apk_info,
                            page_title='Pengaturan Toko & Logo Struk')
+
+
+@admin_bp.route('/system/sync_apk', methods=['POST'])
+def sync_apk_action():
+    """Sinkronkan APK Android rilis terbaru langsung dari GitHub Actions."""
+    try:
+        from app.services.apk_sync_service import sync_latest_apk
+        success, msg, data = sync_latest_apk(force=True)
+        if success:
+            flash(f"✅ {msg}", "success")
+        else:
+            flash(f"⚠️ {msg}", "warning")
+    except Exception as e:
+        flash(f"❌ Gagal sinkronisasi APK: {e}", "danger")
+    return redirect(request.referrer or url_for('admin.store_settings'))
 
 
 @admin_bp.route('/maintenance/toggle', methods=['POST'])
