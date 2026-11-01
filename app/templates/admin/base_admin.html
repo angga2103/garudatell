@@ -209,6 +209,10 @@
                     <i class="fas fa-tags" style="color: #fb923c;"></i>
                     <span class="nav-label hide-on-slim">Auto-Tier Margin</span>
                 </a>
+                <a href="{{ url_for('admin.failed_products_analytics') }}" class="nav-item {% if request.endpoint in ['admin.failed_products_analytics'] %}active{% endif %}">
+                    <i class="fas fa-exclamation-triangle" style="color: #f87171;"></i>
+                    <span class="nav-label hide-on-slim">Analisa Seller & Gagal</span>
+                </a>
 
                 <!-- Kategori 5: Layanan CS & Pengumuman -->
                 <div class="menu-category-title hide-on-slim">Layanan CS & Info</div>

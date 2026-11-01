@@ -227,11 +227,13 @@ def create_app(test_config=None):
                             except Exception as ex_col:
                                 app.logger.warning(f"Gagal tambah kolom product.{c_name}: {ex_col}")
                     
-                    # Backfill Pengaman: Pastikan semua produk yang saat ini nonaktif (is_active=0) otomatis digembok (is_admin_disabled=1)
+                    # Pemulihan & Pelepasan Gembok Otomatis: Buka seluruh produk yang sempat terkunci otomatis
                     try:
-                        conn.execute(db.text("UPDATE product SET is_admin_disabled = 1 WHERE is_active = 0 AND (is_admin_disabled IS NULL OR is_admin_disabled = 0)"))
-                    except Exception as ex_backfill:
-                        app.logger.warning(f"Gagal backfill is_admin_disabled: {ex_backfill}")
+                        conn.execute(db.text("UPDATE product SET is_admin_disabled = 0 WHERE is_admin_disabled = 1"))
+                        conn.execute(db.text("UPDATE product SET is_active = 1 WHERE is_admin_disabled = 0"))
+                        app.logger.info("[PRODUCT UNLOCK] Berhasil melepaskan seluruh gembok admin dan memulihkan status produk.")
+                    except Exception as ex_unlock:
+                        app.logger.warning(f"Gagal lepas gembok otomatis: {ex_unlock}")
 
                     conn.commit()
 

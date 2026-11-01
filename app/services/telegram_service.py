@@ -1497,12 +1497,6 @@ def get_admin_inline_keyboard():
                 {"text": "⏳ Trx Pending", "callback_data": "cmd_pending"}
             ],
             [
-                {"text": "🚨 Analisa Produk & Seller Gagal", "callback_data": "cmd_failed_products"}
-            ],
-            [
-                {"text": "🔓 Kelola & Aktifkan Produk Nonaktif", "callback_data": "cmd_disabled_catalog"}
-            ],
-            [
                 {"text": "💰 Saldo Digiflazz", "callback_data": "cmd_saldo"},
                 {"text": "📥 Tarik Deposit", "callback_data": "cmd_tarik_deposit"}
             ],
@@ -3781,9 +3775,26 @@ def handle_admin_callback(app, callback_query):
             _edit_message(token, chat_id, message_id, rep_text, rep_kb)
 
         # ==========================================================
-        # FITUR LAPORAN ANALISA PRODUK & SELLER SERING GAGAL
+        # REDIRECT FITUR ANALISA PRODUK GAGAL KE WEB ADMIN PANEL
         # ==========================================================
-        elif data == 'cmd_failed_products':
+        elif data in ['cmd_failed_products', 'cmd_disabled_catalog'] or data.startswith(('fp_', 'dis_')):
+            redirect_text = (
+                "ℹ️ <b>FITUR TELAH DIPINDAHKAN KE PANEL ADMIN WEB</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "Fitur <b>Analisa Produk & Seller Gagal</b> serta <b>Kelola Gembok Produk</b> kini telah dipindahkan ke "
+                "<b>Panel Admin Web iPay</b> agar jauh lebih fleksibel, lengkap dengan tabel data, statistik akurat, dan kontrol gembok massal.\n\n"
+                "👉 <b>Buka Panel Admin:</b>\n"
+                "Menu: <b>Katalog & Margin ➔ Analisa Seller & Gagal</b>\n"
+                "<code>https://ipay.my.id/admin/analytics/failed-products</code>"
+            )
+            redirect_kb = {
+                "inline_keyboard": [
+                    [{"text": "« Kembali ke Menu Utama", "callback_data": "cmd_menu"}]
+                ]
+            }
+            _edit_message(token, chat_id, message_id, redirect_text, redirect_kb)
+
+        elif data == '__deprecated_cmd_failed_products_disabled__':
             rep_text, rep_kb = render_failed_products_report(
                 period='30d', page=1, per_page=5, filter_mode='active', auto_fallback=True
             )
@@ -5304,37 +5315,20 @@ def handle_admin_message(app, message):
             _send_message(token, chat_id, "ℹ️ <i>Pencarian dibatalkan.</i>\n\n" + c_text, reply_markup=c_kb)
         return
 
-    # Perintah /cari, /cariproduk, /carinonaktif ATAU sedang dalam mode search text prompt
-    is_in_search_state = _ADMIN_SEARCH_STATE.get(str(chat_id)) or _ADMIN_SEARCH_STATE.get(int(chat_id) if str(chat_id).isdigit() else chat_id)
-    if text.startswith('/cari') or text.startswith('/cariproduk') or text.startswith('/carinonaktif') or (is_in_search_state and not text.startswith('/')):
-        if text.startswith('/'):
-            parts = text.split(maxsplit=1)
-            search_query = parts[1].strip() if len(parts) > 1 else ''
-        else:
-            search_query = text.strip()
-            _ADMIN_SEARCH_STATE.pop(str(chat_id), None)
-            _ADMIN_SEARCH_STATE.pop(int(chat_id) if str(chat_id).isdigit() else chat_id, None)
-
-        if not search_query:
-            _send_message(
-                token, chat_id,
-                "🔍 <b>FORMAT PENCARIAN PRODUK NONAKTIF</b>\n"
-                "Ketik kata kunci nama produk setelah perintah /cari.\n"
-                "Contoh: <code>/cari telkomsel 10</code> atau <code>/cari dana</code>",
-                reply_markup={"inline_keyboard": [[{"text": "🔍 Buka Form Cari", "callback_data": "dis_search_prompt"}]]}
-            )
-            return
-
-        with app.app_context():
-            s_text, s_kb = render_disabled_search_results(keyword=search_query, page=1, per_page=5)
-            _send_message(token, chat_id, s_text, reply_markup=s_kb)
-        return
-
-    # Perintah /produknonaktif atau /nonaktif atau /aktifkanproduk
-    if text.startswith('/produknonaktif') or text.startswith('/nonaktif') or text.startswith('/aktifkanproduk'):
-        with app.app_context():
-            c_text, c_kb = render_disabled_catalog_sellers_menu(page=1, per_page=6)
-            _send_message(token, chat_id, c_text, reply_markup=c_kb)
+    # Pengalihan perintah produk nonaktif & gagal ke Web Admin
+    if any(text.startswith(cmd) for cmd in ['/cari', '/cariproduk', '/carinonaktif', '/produknonaktif', '/nonaktif', '/aktifkanproduk', '/produkgagal', '/analisaseller']):
+        _ADMIN_SEARCH_STATE.pop(str(chat_id), None)
+        _ADMIN_SEARCH_STATE.pop(int(chat_id) if str(chat_id).isdigit() else chat_id, None)
+        redirect_text = (
+            "ℹ️ <b>FITUR TELAH DIPINDAHKAN KE PANEL ADMIN WEB</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "Fitur <b>Analisa Produk & Seller Gagal</b> serta <b>Kelola Gembok Produk</b> kini telah dipusatkan di "
+            "<b>Panel Admin Web iPay</b> agar jauh lebih fleksibel, lengkap dengan tabel data, filter multi-seller, dan kontrol gembok massal.\n\n"
+            "👉 <b>Buka Panel Admin:</b>\n"
+            "Menu: <b>Katalog & Margin ➔ Analisa Seller & Gagal</b>\n"
+            "<code>https://ipay.my.id/admin/analytics/failed-products</code>"
+        )
+        _send_message(token, chat_id, redirect_text, reply_markup=get_admin_inline_keyboard())
         return
 
     # Perintah Menu Utama (/start, /menu, /help)
@@ -5343,11 +5337,12 @@ def handle_admin_message(app, message):
         "━━━━━━━━━━━━━━━━━━━━━━\n"
         "Selamat datang di Bot 3 (Panel & Fitur Admin Telegram).\n"
         "Gunakan tombol interaktif di bawah ini atau ketik pintasan cepat:\n"
-        "• <code>/cari nama_produk</code> — Cari & Aktifkan Produk Nonaktif Cepat\n"
-        "• <code>/produknonaktif</code> — Kelola & Aktifkan Produk Nonaktif Per Seller\n"
-        "• <code>/produkgagal</code> — Analisa Produk & Seller Sering Gagal\n"
-        "• <code>/analisaseller</code> — Rapor Seller Paling Sering Gagal\n"
-        "• <code>/toko</code> | <code>/saldo</code> | <code>/topusers</code> | <code>/otp</code>"
+        "• <code>/toko</code> — Cek Status & Saldo Member Toko\n"
+        "• <code>/saldo</code> — Cek Saldo H2H Digiflazz Realtime\n"
+        "• <code>/topusers</code> — Peringkat Transaksi Tertinggi Hari Ini\n"
+        "• <code>/otp</code> — Buat Kode OTP Darurat Kasir / Login\n"
+        "• <code>/sync</code> — Sinkronisasi Seluruh Katalog Digiflazz\n"
+        "<i>(Fitur Analisa Produk Gagal & Gembok Produk telah dipindahkan ke Web Admin agar lebih lengkap & fleksibel)</i>"
     )
     _send_message(token, chat_id, welcome_text, reply_markup=get_admin_inline_keyboard())
 

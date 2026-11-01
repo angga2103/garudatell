@@ -456,8 +456,15 @@ def produk():
     search_q = request.args.get('q', '').strip()
     category_filter = request.args.get('category', '').strip()
     seller_filter = request.args.get('seller', '').strip()
+    status_filter = request.args.get('status', '').strip()
 
     query = Product.query
+    if status_filter == 'active':
+        query = query.filter(Product.is_active == True, db.or_(Product.is_admin_disabled == False, Product.is_admin_disabled == None))
+    elif status_filter == 'cutoff':
+        query = query.filter(Product.is_active == False, db.or_(Product.is_admin_disabled == False, Product.is_admin_disabled == None))
+    elif status_filter == 'locked':
+        query = query.filter(Product.is_admin_disabled == True)
     if search_q:
         search_pattern = f"%{search_q}%"
         query = query.filter(
@@ -498,6 +505,7 @@ def produk():
                            seller_filter=seller_filter,
                            categories=categories,
                            sellers=sellers,
+                           status_filter=status_filter,
                            total_products_count=total_products_count,
                            filtered_count=filtered_count)
 
@@ -5030,7 +5038,146 @@ def merchant_api_delete(key_id):
     return redirect(url_for('admin.merchant_api_index'))
 
 
+# =====================================================================
+# ANALISA PRODUK & SELLER GAGAL (MODERN WEB PANEL)
+# =====================================================================
+@admin_bp.route('/analytics/failed-products')
+def failed_products_analytics():
+    if not session.get('admin_logged_in'):
+        return redirect(url_for('admin.login'))
+
+    period = request.args.get('period', '30d')
+    filter_mode = request.args.get('filter', 'all')
+    search_q = request.args.get('q', '').strip()
+    seller_filter = request.args.get('seller', '').strip()
+    severity_filter = request.args.get('severity', '').strip()
+
+    from app.services.failed_products_service import get_failed_products_analytics
+    data = get_failed_products_analytics(
+        period=period,
+        filter_mode=filter_mode,
+        search_q=search_q,
+        seller_filter=seller_filter,
+        severity_filter=severity_filter
+    )
+
+    return render_template(
+        'admin/failed_products.html',
+        data=data,
+        period=period,
+        filter_mode=filter_mode,
+        search_q=search_q,
+        seller_filter=seller_filter,
+        severity_filter=severity_filter,
+        page_title='Analisa Produk & Seller Sering Gagal'
+    )
 
 
+@admin_bp.route('/analytics/failed-products/toggle-lock', methods=['POST'])
+def failed_products_toggle_lock():
+    if not session.get('admin_logged_in'):
+        return jsonify({'success': False, 'message': 'Unauthorized'}), 403
+
+    sku_code = request.form.get('sku_code') or (request.json.get('sku_code') if request.is_json else '')
+    if not sku_code:
+        if request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'success': False, 'message': 'SKU tidak valid'}), 400
+        flash('SKU tidak valid', 'danger')
+        return redirect(request.referrer or url_for('admin.failed_products_analytics'))
+
+    from app.services.failed_products_service import toggle_product_admin_lock
+    ok, msg, prod = toggle_product_admin_lock(sku_code)
+
+    if request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({
+            'success': ok,
+            'message': msg,
+            'is_admin_disabled': bool(getattr(prod, 'is_admin_disabled', False)) if prod else False,
+            'is_active': bool(getattr(prod, 'is_active', False)) if prod else False
+        })
+
+    flash(msg, 'success' if ok else 'danger')
+    return redirect(request.referrer or url_for('admin.failed_products_analytics'))
 
 
+@admin_bp.route('/analytics/failed-products/unlock-all', methods=['POST'])
+def failed_products_unlock_all():
+    if not session.get('admin_logged_in'):
+        return redirect(url_for('admin.login'))
+
+    from app.services.failed_products_service import unlock_all_admin_products
+    count = unlock_all_admin_products()
+    flash(f"✅ Berhasil melepaskan {count} produk yang digembok admin! Semua produk kini aktif mengikuti status provider.", "success")
+    return redirect(request.referrer or url_for('admin.failed_products_analytics'))
+
+
+@admin_bp.route('/analytics/failed-products/seller-lock', methods=['POST'])
+def failed_products_seller_lock():
+    if not session.get('admin_logged_in'):
+        return redirect(url_for('admin.login'))
+
+    seller_name = request.form.get('seller_name', '').strip()
+    action = request.form.get('action', 'lock')
+    period = request.form.get('period', '30d')
+
+    from app.services.failed_products_service import set_seller_products_lock
+    lock_bool = (action == 'lock')
+    count, msg = set_seller_products_lock(seller_name, lock=lock_bool, period=period)
+
+    flash(f"{'🛑' if lock_bool else '🟢'} {msg}", "success" if count > 0 else "info")
+    return redirect(request.referrer or url_for('admin.failed_products_analytics'))
+
+
+@admin_bp.route('/analytics/failed-products/sync-sku', methods=['POST'])
+def failed_products_sync_sku():
+    if not session.get('admin_logged_in'):
+        return redirect(url_for('admin.login'))
+
+    sku_code = request.form.get('sku_code', '').strip()
+    if not sku_code:
+        flash("SKU tidak valid.", "danger")
+        return redirect(request.referrer or url_for('admin.failed_products_analytics'))
+
+    try:
+        from app.services.digiflazz import get_price_list
+        from app.models.product import Product
+        from app.extensions import db, cache
+
+        ok, pl_items, pl_msg = get_price_list('prepaid', code=sku_code)
+        prod = Product.query.filter_by(sku_code=sku_code).first()
+        if not prod:
+            flash(f"Produk {sku_code} tidak ditemukan di katalog.", "danger")
+            return redirect(request.referrer or url_for('admin.failed_products_analytics'))
+
+        matched = None
+        if ok and isinstance(pl_items, list):
+            for item in pl_items:
+                if str(item.get('buyer_sku_code', '')).strip().upper() == sku_code.upper():
+                    matched = item
+                    break
+
+        if matched:
+            new_seller = matched.get('seller_name') or prod.seller_name
+            new_price = float(matched.get('price') or 0.0)
+            b_stat = bool(matched.get('buyer_product_status', True))
+            s_stat = bool(matched.get('seller_product_status', True))
+
+            prod.seller_name = new_seller
+            if new_price > 0:
+                prod.base_price = new_price
+            prod.is_admin_disabled = False
+            prod.is_active = (b_stat and s_stat)
+            db.session.commit()
+            try:
+                cache.clear()
+            except Exception:
+                pass
+
+            stat_txt = "AKTIF (Normal)" if prod.is_active else "CUT-OFF (Gangguan Seller)"
+            flash(f"✅ SKU {sku_code} berhasil disinkronkan! Seller: {new_seller}, Modal: Rp {new_price:,.0f}, Status: {stat_txt}.", "success")
+        else:
+            flash(f"ℹ️ Digiflazz tidak mengembalikan data terbaru untuk SKU {sku_code} (Status: {pl_msg}).", "warning")
+    except Exception as e:
+        flash(f"❌ Terjadi kesalahan saat sinkronisasi SKU: {e}", "danger")
+
+    return redirect(request.referrer or url_for('admin.failed_products_analytics'))

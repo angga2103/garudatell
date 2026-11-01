@@ -344,22 +344,20 @@ def sync_products(force=False, notify_admin_bot=True, include_pasca=False):
                         if is_trig:
                             update_count += 1
                 
-                # Sinkronkan status aktif / gangguan secara real-time
-                # ATURAN BAKU ANTI-JEBOL:
-                # Jika produk lokal sudah NONAKTIF (is_active == False) ATAU digembok admin (is_admin_disabled == True):
-                # Sync Digiflazz DILARANG KERAS mengaktifkan kembali produk ini!
-                # Produk hanya boleh diaktifkan jika Admin sendiri yang membukanya lewat Bot Telegram / Web Panel.
-                if not product.is_active or bool(getattr(product, 'is_admin_disabled', False)):
+                # Sinkronkan status aktif / gangguan secara real-time:
+                # 1. Jika produk digembok manual oleh Admin (is_admin_disabled == True):
+                #    Pertahankan status NONAKTIF agar tidak teraktifkan oleh auto-sync.
+                # 2. Jika produk TIDAK digembok (is_admin_disabled == False):
+                #    Status is_active mengikuti status realtime provider Digiflazz (aktif saat normal, nonaktif saat cut-off/gangguan).
+                #    Auto-sync DILARANG mengubah is_admin_disabled menjadi True secara otomatis!
+                if bool(getattr(product, 'is_admin_disabled', False)):
                     if product.is_active:
                         product.is_active = False
                         update_count += 1
-                    if not getattr(product, 'is_admin_disabled', False):
-                        product.is_admin_disabled = True
                 else:
-                    # Produk lokal saat ini berstatus AKTIF:
-                    # Nonaktifkan sementara jika provider/seller Digiflazz mengirimkan status gangguan (product_active == False)
-                    if not product_active:
-                        product.is_active = False
+                    new_active = bool(product_active)
+                    if product.is_active != new_active:
+                        product.is_active = new_active
                         update_count += 1
 
                 # Sinkronkan nama seller Digiflazz secara otomatis

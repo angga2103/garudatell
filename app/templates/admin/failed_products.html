@@ -1,0 +1,665 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Analisa Produk &amp; Seller Sering Gagal - {{ store.name }}{% endblock %}
+
+{% block breadcrumb %}Katalog &amp; Margin{% endblock %}
+
+{% block page_title %}Analisa Produk &amp; Seller Sering Gagal{% endblock %}
+
+{% block topbar_action %}
+<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <!-- Tombol Lepas Semua Gembok Admin -->
+    <form action="{{ url_for('admin.failed_products_unlock_all') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Apakah Anda yakin ingin MELEPASKAN SEMUA gembok admin?\nSemua produk akan kembali aktif mengikuti status realtime provider Digiflazz.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="btn-topbar-custom" style="background: #10b981; color: white; border: none;" title="Buka seluruh produk yang saat ini terkunci gembok admin">
+            <i class="fas fa-lock-open"></i>
+            <span class="btn-action-label">Lepaskan Semua Gembok</span>
+        </button>
+    </form>
+
+    <!-- Tombol Sync Digiflazz -->
+    <form action="{{ url_for('admin.sync_digiflazz') }}" method="POST" style="margin: 0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="btn-topbar-custom btn-topbar-primary" onclick="return confirm('Mulai sinkronisasi katalog Digiflazz sekarang?');" title="Tarik data harga dan seller terbaru dari Digiflazz">
+            <i class="fas fa-sync-alt"></i>
+            <span class="btn-action-label">Tarik Digiflazz</span>
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<style>
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .kpi-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 18px 20px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+    }
+    .kpi-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+    .kpi-info { flex: 1; min-width: 0; }
+    .kpi-label { font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 2px; }
+    .kpi-val { font-size: 18px; font-weight: 900; color: #1e293b; line-height: 1.2; }
+    .kpi-sub { font-size: 11px; font-weight: 600; color: #94a3b8; margin-top: 3px; }
+
+    /* Tabs Styling */
+    .nav-tabs-custom {
+        display: flex;
+        gap: 10px;
+        border-bottom: 2px solid #e2e8f0;
+        margin-bottom: 20px;
+    }
+    .tab-btn {
+        background: none;
+        border: none;
+        padding: 10px 18px;
+        font-size: 13px;
+        font-weight: 800;
+        color: #64748b;
+        cursor: pointer;
+        position: relative;
+        transition: all 0.2s ease;
+        border-radius: 8px 8px 0 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .tab-btn:hover { color: #008779; background: #f0fdfa; }
+    .tab-btn.active {
+        color: #008779;
+        border-bottom: 3px solid #008779;
+        background: #f0fdfa;
+    }
+
+    /* Badges */
+    .badge-critical { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 800; font-size: 10px; padding: 2px 7px; border-radius: 6px; }
+    .badge-warning { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: 800; font-size: 10px; padding: 2px 7px; border-radius: 6px; }
+    .badge-normal { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 800; font-size: 10px; padding: 2px 7px; border-radius: 6px; }
+    
+    .badge-locked { background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; }
+    .badge-active-live { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; }
+    .badge-cutoff { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 800; font-size: 10px; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; }
+
+    /* Progress bar fail rate */
+    .fail-meter {
+        width: 100%;
+        height: 6px;
+        background: #e2e8f0;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 4px;
+    }
+    .fail-fill {
+        height: 100%;
+        border-radius: 4px;
+    }
+
+    /* Action Buttons in Table */
+    .btn-act-round {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-decoration: none;
+    }
+    .btn-act-lock { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .btn-act-lock:hover { background: #dc2626; color: white; }
+    .btn-act-unlock { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .btn-act-unlock:hover { background: #059669; color: white; }
+    .btn-act-sync { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .btn-act-sync:hover { background: #2563eb; color: white; }
+    .btn-act-wa { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+    .btn-act-wa:hover { background: #16a34a; color: white; }
+    .btn-act-tele { background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; }
+    .btn-act-tele:hover { background: #0284c7; color: white; }
+</style>
+{% endblock %}
+
+{% block admin_content %}
+
+<!-- ==========================================================================
+     KARTU METRIK UTAMA (KPI SUMMARY)
+     ========================================================================== -->
+<div class="kpi-grid">
+    <!-- 1. Total Transaksi Gagal -->
+    <div class="kpi-card">
+        <div class="kpi-icon" style="background: #fee2e2; color: #dc2626;">
+            <i class="fas fa-times-circle"></i>
+        </div>
+        <div class="kpi-info">
+            <div class="kpi-label">Transaksi Gagal ({{ data.period_label }})</div>
+            <div class="kpi-val" style="color: #dc2626;">{{ data.summary.total_failed_trx }} <span style="font-size: 13px; font-weight: 700;">trx</span></div>
+            <div class="kpi-sub">Total Refund: Rp {{ "{:,.0f}".format(data.summary.total_failed_amount).replace(',', '.') }}</div>
+        </div>
+    </div>
+
+    <!-- 2. SKU Terdampak & Kritis -->
+    <div class="kpi-card">
+        <div class="kpi-icon" style="background: #fef3c7; color: #d97706;">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="kpi-info">
+            <div class="kpi-label">SKU Pernah Gagal</div>
+            <div class="kpi-val">{{ data.summary.total_affected_skus }} <span style="font-size: 13px; font-weight: 700;">produk</span></div>
+            <div class="kpi-sub">
+                <span style="color: #dc2626; font-weight: 800;">{{ data.summary.critical_skus_count }} Kritis</span> &bull; 
+                <span style="color: #d97706; font-weight: 800;">{{ data.summary.warning_skus_count }} Waspada</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Status Gembok Admin -->
+    <div class="kpi-card">
+        <div class="kpi-icon" style="background: #ede9fe; color: #7c3aed;">
+            <i class="fas fa-lock"></i>
+        </div>
+        <div class="kpi-info">
+            <div class="kpi-label">Digembok Admin Saat Ini</div>
+            <div class="kpi-val" style="color: #7c3aed;">{{ data.summary.total_locked_count }} <span style="font-size: 13px; font-weight: 700;">produk</span></div>
+            <div class="kpi-sub">
+                {% if data.summary.total_locked_count > 0 %}
+                <span style="color: #b91c1c; font-weight: 700;">Produk dinonaktifkan manual</span>
+                {% else %}
+                <span style="color: #16a34a; font-weight: 700;">Semua produk normal</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Top Seller Paling Sering Gagal -->
+    <div class="kpi-card">
+        <div class="kpi-icon" style="background: #e0f2fe; color: #0284c7;">
+            <i class="fas fa-store-alt"></i>
+        </div>
+        <div class="kpi-info">
+            <div class="kpi-label">Top Seller Gagal</div>
+            <div class="kpi-val" style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ data.summary.top_failing_seller.seller_name if data.summary.top_failing_seller else '-' }}">
+                {{ data.summary.top_failing_seller.seller_name if data.summary.top_failing_seller else 'Tidak Ada' }}
+            </div>
+            <div class="kpi-sub">
+                {% if data.summary.top_failing_seller %}
+                {{ data.summary.top_failing_seller.failed_trx }} gagal ({{ data.summary.top_failing_seller.fail_rate }}%)
+                {% else %}
+                Performa seller terpantau aman
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==========================================================================
+     SMART FILTER & PENCARIAN
+     ========================================================================== -->
+<div class="smart-filter-bar" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 18px; margin-bottom: 20px;">
+    <form method="GET" action="{{ url_for('admin.failed_products_analytics') }}" style="display: flex; gap: 10px; flex-wrap: wrap; width: 100%; align-items: center;">
+        <!-- Filter Periode (Pills) -->
+        <div style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; gap: 4px;">
+            <a href="{{ url_for('admin.failed_products_analytics', period='24h', filter=filter_mode, q=search_q, seller=seller_filter, severity=severity_filter) }}" 
+               style="padding: 6px 12px; font-size: 11px; font-weight: 800; border-radius: 7px; text-decoration: none; {% if period == '24h' %}background: #008779; color: white;{% else %}color: #64748b;{% endif %}">
+               24 Jam
+            </a>
+            <a href="{{ url_for('admin.failed_products_analytics', period='7d', filter=filter_mode, q=search_q, seller=seller_filter, severity=severity_filter) }}" 
+               style="padding: 6px 12px; font-size: 11px; font-weight: 800; border-radius: 7px; text-decoration: none; {% if period == '7d' %}background: #008779; color: white;{% else %}color: #64748b;{% endif %}">
+               7 Hari
+            </a>
+            <a href="{{ url_for('admin.failed_products_analytics', period='30d', filter=filter_mode, q=search_q, seller=seller_filter, severity=severity_filter) }}" 
+               style="padding: 6px 12px; font-size: 11px; font-weight: 800; border-radius: 7px; text-decoration: none; {% if period == '30d' or not period %}background: #008779; color: white;{% else %}color: #64748b;{% endif %}">
+               30 Hari
+            </a>
+            <a href="{{ url_for('admin.failed_products_analytics', period='all', filter=filter_mode, q=search_q, seller=seller_filter, severity=severity_filter) }}" 
+               style="padding: 6px 12px; font-size: 11px; font-weight: 800; border-radius: 7px; text-decoration: none; {% if period == 'all' %}background: #008779; color: white;{% else %}color: #64748b;{% endif %}">
+               Semua
+            </a>
+        </div>
+        <input type="hidden" name="period" value="{{ period }}">
+
+        <!-- Search Input -->
+        <div class="filter-group" style="flex: 2; min-width: 200px;">
+            <i class="fas fa-search" style="color: #94a3b8;"></i>
+            <input type="text" name="q" value="{{ search_q }}" placeholder="Cari SKU, nama produk, kategori, atau seller..." class="filter-input">
+        </div>
+
+        <!-- Filter Status -->
+        <div class="filter-group" style="max-width: 170px;">
+            <select name="filter" class="filter-select">
+                <option value="all" {% if filter_mode == 'all' or not filter_mode %}selected{% endif %}>Semua Status</option>
+                <option value="active" {% if filter_mode == 'active' %}selected{% endif %}>🟢 Aktif (Butuh Review)</option>
+                <option value="inactive" {% if filter_mode == 'inactive' %}selected{% endif %}>🔴 Nonaktif</option>
+                <option value="locked" {% if filter_mode == 'locked' %}selected{% endif %}>🔒 Digembok Admin</option>
+            </select>
+        </div>
+
+        <!-- Filter Seller -->
+        <div class="filter-group" style="max-width: 170px;">
+            <select name="seller" class="filter-select">
+                <option value="">Semua Seller</option>
+                {% for slr in data.sellers %}
+                <option value="{{ slr.seller_name }}" {% if seller_filter == slr.seller_name %}selected{% endif %}>🏪 {{ slr.seller_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Filter Severity -->
+        <div class="filter-group" style="max-width: 150px;">
+            <select name="severity" class="filter-select">
+                <option value="">Semua Severity</option>
+                <option value="CRITICAL" {% if severity_filter == 'CRITICAL' %}selected{% endif %}>🔴 Kritis (≥ 50%)</option>
+                <option value="WARNING" {% if severity_filter == 'WARNING' %}selected{% endif %}>🟡 Waspada (20-50%)</option>
+                <option value="INFO" {% if severity_filter == 'INFO' %}selected{% endif %}>🔵 Normal (< 20%)</option>
+            </select>
+        </div>
+
+        <!-- Tombol Terapkan -->
+        <button type="submit" class="btn-filter-apply">
+            <i class="fas fa-filter"></i> <span>Filter</span>
+        </button>
+
+        {% if search_q or (filter_mode and filter_mode != 'all') or seller_filter or severity_filter or period != '30d' %}
+        <a href="{{ url_for('admin.failed_products_analytics') }}" class="btn-filter-reset">
+            <i class="fas fa-undo"></i> <span>Reset</span>
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- ==========================================================================
+     INTERACTIVE TABS: PRODUK GAGAL VS PERFORMA SELLER
+     ========================================================================== -->
+<div class="nav-tabs-custom">
+    <button class="tab-btn active" id="btnTabProducts" onclick="switchAnalyticsTab('products')">
+        <i class="fas fa-boxes-stacked"></i> Produk Sering Gagal ({{ data.products|length }})
+    </button>
+    <button class="tab-btn" id="btnTabSellers" onclick="switchAnalyticsTab('sellers')">
+        <i class="fas fa-store-alt"></i> Rapor Performa Seller ({{ data.sellers|length }})
+    </button>
+</div>
+
+<!-- ==========================================================================
+     TAB 1: TABEL PRODUK SERING GAGAL
+     ========================================================================== -->
+<div id="tabContentProducts">
+    {% if data.products and data.products|length > 0 %}
+    <div class="table-responsive-box">
+        <table class="admin-data-table" id="failedProductsTable">
+            <thead>
+                <tr>
+                    <th style="width: 110px;">Kode SKU</th>
+                    <th>Nama Produk &amp; Seller</th>
+                    <th style="width: 140px;">Tingkat Gagal</th>
+                    <th style="width: 130px;">Kerugian / Trx</th>
+                    <th>Error Terakhir Provider</th>
+                    <th style="width: 110px;">Status Katalog</th>
+                    <th style="text-align: right; width: 140px;">Aksi Cepat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in data.products %}
+                <tr id="row-sku-{{ it.sku_code }}">
+                    <!-- 1. SKU -->
+                    <td>
+                        <span class="copyable-badge" onclick="copyText('{{ it.sku_code }}', this)" title="Klik untuk salin SKU">
+                            {{ it.sku_code }} <i class="far fa-copy" style="font-size: 9px;"></i>
+                        </span>
+                        <div style="margin-top: 4px;">
+                            <span class="badge-{{ 'critical' if it.severity == 'CRITICAL' else ('warning' if it.severity == 'WARNING' else 'normal') }}">
+                                {{ it.severity_label }}
+                            </span>
+                        </div>
+                    </td>
+
+                    <!-- 2. Nama Produk & Seller -->
+                    <td>
+                        <div style="font-weight: 800; color: #1e293b; font-size: 13px;">{{ it.product_name }}</div>
+                        <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span style="font-size: 11px; font-weight: 700; color: #475569;">
+                                <i class="fas fa-store" style="color: #6366f1;"></i> {{ it.seller_name }}
+                            </span>
+                            <span style="font-size: 10px; color: #94a3b8;">&bull; {{ it.category }}</span>
+                        </div>
+                        <div style="margin-top: 3px; font-size: 11px; color: #64748b;">
+                            Modal: <b>Rp {{ "{:,.0f}".format(it.base_price).replace(',', '.') }}</b> &bull; 
+                            Jual: <b style="color: #10b981;">Rp {{ "{:,.0f}".format(it.sell_price).replace(',', '.') }}</b>
+                        </div>
+                    </td>
+
+                    <!-- 3. Tingkat Kegagalan (Failure Rate) -->
+                    <td>
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 900;">
+                            <span style="color: {% if it.fail_rate >= 50 %}#dc2626{% elif it.fail_rate >= 20 %}#d97706{% else %}#0284c7{% endif %};">
+                                {{ it.fail_rate }}% Gagal
+                            </span>
+                            <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">
+                                {{ it.failed_count }}/{{ it.total_count }}
+                            </span>
+                        </div>
+                        <div class="fail-meter">
+                            <div class="fail-fill" style="width: {{ it.fail_rate }}%; background: {% if it.fail_rate >= 50 %}#dc2626{% elif it.fail_rate >= 20 %}#d97706{% else %}#0284c7{% endif %};"></div>
+                        </div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;">
+                            Sukses: <b style="color: #16a34a;">{{ it.success_count }}</b> | Gagal: <b style="color: #dc2626;">{{ it.failed_count }}</b>
+                        </div>
+                    </td>
+
+                    <!-- 4. Nominal Kerugian / Trx -->
+                    <td>
+                        <div style="font-size: 12.5px; font-weight: 900; color: #b91c1c;">
+                            Rp {{ "{:,.0f}".format(it.failed_amount).replace(',', '.') }}
+                        </div>
+                        <div style="font-size: 10px; color: #64748b; margin-top: 2px;">
+                            Total {{ it.failed_count }} trx gagal
+                        </div>
+                    </td>
+
+                    <!-- 5. Alasan Error Terakhir Provider -->
+                    <td>
+                        <div style="font-size: 11.5px; color: #334155; font-weight: 700; line-height: 1.35; background: #fff1f2; border: 1px solid #ffe4e6; padding: 6px 10px; border-radius: 8px; max-width: 320px;" title="{{ it.last_fail_reason }}">
+                            <i class="fas fa-info-circle" style="color: #e11d48;"></i> {{ it.last_fail_reason or 'Gagal dari provider' }}
+                        </div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">
+                            Waktu: <b>{{ it.last_fail_time or '-' }}</b> &bull; Tujuan: <code>{{ it.last_fail_target or '-' }}</code>
+                        </div>
+                    </td>
+
+                    <!-- 6. Status Katalog -->
+                    <td id="status-col-{{ it.sku_code }}">
+                        {% if it.is_admin_disabled %}
+                            <span class="badge-locked" title="Digembok oleh Admin (Disembunyikan dari Web & Aplikasi)">
+                                <i class="fas fa-lock"></i> DIGEMBOK
+                            </span>
+                        {% elif it.is_active %}
+                            <span class="badge-active-live" title="Aktif Normal di Website">
+                                <i class="fas fa-check-circle"></i> AKTIF
+                            </span>
+                        {% else %}
+                            <span class="badge-cutoff" title="Cut-off / Gangguan dari Provider">
+                                <i class="fas fa-times-circle"></i> CUT-OFF
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <!-- 7. Aksi Cepat -->
+                    <td style="text-align: right;">
+                        <div style="display: inline-flex; align-items: center; gap: 5px;">
+                            <!-- Toggle Gembok Admin -->
+                            <button type="button" 
+                                    onclick="toggleLockProduct('{{ it.sku_code }}')" 
+                                    id="btn-lock-{{ it.sku_code }}"
+                                    class="btn-act-round {{ 'btn-act-unlock' if it.is_admin_disabled else 'btn-act-lock' }}" 
+                                    title="{{ 'Buka Gembok (Aktifkan Kembali)' if it.is_admin_disabled else 'Gembok Produk (Matikan Sekarang)' }}">
+                                <i class="fas {{ 'fa-lock-open' if it.is_admin_disabled else 'fa-lock' }}"></i>
+                            </button>
+
+                            <!-- Sync Seller & Harga Digiflazz -->
+                            <form action="{{ url_for('admin.failed_products_sync_sku') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Tarik seller dan modal terbaru SKU {{ it.sku_code }} dari Digiflazz sekarang?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                <input type="hidden" name="sku_code" value="{{ it.sku_code }}"/>
+                                <button type="submit" class="btn-act-round btn-act-sync" title="Tarik Seller &amp; Harga Terbaru dari Digiflazz">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </form>
+
+                            <!-- Kontak WA Seller -->
+                            {% if it.seller_wa %}
+                            <a href="https://wa.me/{{ it.seller_wa|replace('+', '')|replace('-', '') }}?text={{ ('Halo CS ' ~ it.seller_name ~ ', saya dari iPay mau konfirmasi produk ' ~ it.sku_code ~ ' (' ~ it.product_name ~ ') transaksi gagal SN: ' ~ (it.last_fail_reason or ''))|urlencode }}" 
+                               target="_blank" 
+                               class="btn-act-round btn-act-wa" 
+                               title="Chat WhatsApp CS Seller ({{ it.seller_wa }})">
+                                <i class="fab fa-whatsapp"></i>
+                            </a>
+                            {% endif %}
+
+                            <!-- Kontak Telegram Seller -->
+                            {% if it.seller_tele %}
+                            <a href="https://t.me/{{ it.seller_tele|replace('@', '') }}" 
+                               target="_blank" 
+                               class="btn-act-round btn-act-tele" 
+                               title="Chat Telegram CS Seller ({{ it.seller_tele }})">
+                                <i class="fab fa-telegram-plane"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 60px 20px; background: #ffffff; border-radius: 16px; border: 1px dashed #cbd5e1;">
+        <i class="fas fa-check-circle" style="font-size: 48px; color: #10b981; margin-bottom: 12px; display: inline-block;"></i>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #1e293b;">Tidak Ditemukan Produk Bermasalah</h3>
+        <p style="margin: 6px 0 0 0; font-size: 12px; color: #64748b;">
+            Dalam filter periode <b>{{ data.period_label }}</b>, seluruh transaksi produk berjalan normal atau tidak sesuai kriteria filter saat ini.
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ==========================================================================
+     TAB 2: RAPOR PERFORMA SELLER
+     ========================================================================== -->
+<div id="tabContentSellers" style="display: none;">
+    {% if data.sellers and data.sellers|length > 0 %}
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
+        {% for s in data.sellers %}
+        <div style="background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; padding: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+            <!-- Header Seller -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                <div>
+                    <h4 style="margin: 0; font-size: 15px; font-weight: 900; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-store" style="color: #6366f1;"></i> {{ s.seller_name }}
+                    </h4>
+                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">
+                        {{ s.total_skus }} SKU Terdaftar &bull; 
+                        <span style="color: #16a34a; font-weight: 700;">{{ s.active_skus }} Aktif</span> &bull; 
+                        <span style="color: #7c3aed; font-weight: 700;">{{ s.locked_skus }} Digembok</span>
+                    </div>
+                </div>
+                <span class="badge-{{ 'critical' if s.fail_rate >= 50 else ('warning' if s.fail_rate >= 20 else 'normal') }}">
+                    {{ s.fail_rate }}% GAGAL
+                </span>
+            </div>
+
+            <!-- Metrik Transaksi Seller -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f8fafc; padding: 10px; border-radius: 10px; margin-bottom: 14px; text-align: center;">
+                <div>
+                    <div style="font-size: 10px; color: #64748b; font-weight: 700;">TOTAL TRX</div>
+                    <div style="font-size: 13px; font-weight: 900; color: #334155; margin-top: 2px;">{{ s.total_trx }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 10px; color: #16a34a; font-weight: 700;">SUKSES</div>
+                    <div style="font-size: 13px; font-weight: 900; color: #16a34a; margin-top: 2px;">{{ s.success_trx }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 10px; color: #dc2626; font-weight: 700;">GAGAL</div>
+                    <div style="font-size: 13px; font-weight: 900; color: #dc2626; margin-top: 2px;">{{ s.failed_trx }}</div>
+                </div>
+            </div>
+
+            <div style="font-size: 11.5px; color: #475569; margin-bottom: 14px;">
+                Total Refund Gagal: <b style="color: #b91c1c;">Rp {{ "{:,.0f}".format(s.failed_amount).replace(',', '.') }}</b>
+            </div>
+
+            <!-- Kontak CS Seller -->
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+                {% if s.seller_wa %}
+                <a href="https://wa.me/{{ s.seller_wa|replace('+', '')|replace('-', '') }}" target="_blank" style="color: #16a34a; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                    <i class="fab fa-whatsapp"></i> {{ s.seller_wa }}
+                </a>
+                {% endif %}
+                {% if s.seller_tele %}
+                <a href="https://t.me/{{ s.seller_tele|replace('@', '') }}" target="_blank" style="color: #0284c7; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                    <i class="fab fa-telegram-plane"></i> {{ s.seller_tele }}
+                </a>
+                {% endif %}
+                {% if not s.seller_wa and not s.seller_tele %}
+                <span style="color: #94a3b8; font-style: italic;">Kontak CS belum tersedia di respon API</span>
+                {% endif %}
+            </div>
+
+            <!-- Aksi Massal Seller -->
+            <div style="display: flex; gap: 8px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                <!-- Tombol Gembok Massal Seller -->
+                <form action="{{ url_for('admin.failed_products_seller_lock') }}" method="POST" style="flex: 1; margin: 0;" onsubmit="return confirm('Gembok & nonaktifkan seluruh produk gagal dari seller {{ s.seller_name }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="seller_name" value="{{ s.seller_name }}"/>
+                    <input type="hidden" name="action" value="lock"/>
+                    <input type="hidden" name="period" value="{{ period }}"/>
+                    <button type="submit" style="width: 100%; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; padding: 8px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                        <i class="fas fa-lock"></i> Gembok Produk Gagal
+                    </button>
+                </form>
+
+                <!-- Tombol Buka Gembok Seller -->
+                <form action="{{ url_for('admin.failed_products_seller_lock') }}" method="POST" style="flex: 1; margin: 0;" onsubmit="return confirm('Buka gembok dan aktifkan kembali semua produk dari seller {{ s.seller_name }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="seller_name" value="{{ s.seller_name }}"/>
+                    <input type="hidden" name="action" value="unlock"/>
+                    <input type="hidden" name="period" value="{{ period }}"/>
+                    <button type="submit" style="width: 100%; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 8px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                        <i class="fas fa-lock-open"></i> Buka Gembok Semua
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 60px 20px; background: #ffffff; border-radius: 16px; border: 1px dashed #cbd5e1;">
+        <i class="fas fa-store-slash" style="font-size: 48px; color: #94a3b8; margin-bottom: 12px; display: inline-block;"></i>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #1e293b;">Belum Ada Data Seller</h3>
+        <p style="margin: 6px 0 0 0; font-size: 12px; color: #64748b;">Belum ada seller yang mencatatkan transaksi gagal pada filter periode ini.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ==========================================================================
+     JAVASCRIPT INTERACTIVE CONTROLLER
+     ========================================================================== -->
+<script>
+    // Tab Switching
+    function switchAnalyticsTab(tabName) {
+        const tabProd = document.getElementById('btnTabProducts');
+        const tabSlr = document.getElementById('btnTabSellers');
+        const contentProd = document.getElementById('tabContentProducts');
+        const contentSlr = document.getElementById('tabContentSellers');
+
+        if (tabName === 'products') {
+            tabProd.classList.add('active');
+            tabSlr.classList.remove('active');
+            contentProd.style.display = 'block';
+            contentSlr.style.display = 'none';
+        } else {
+            tabSlr.classList.add('active');
+            tabProd.classList.remove('active');
+            contentSlr.style.display = 'block';
+            contentProd.style.display = 'none';
+        }
+    }
+
+    // AJAX Toggle Gembok Admin (Instan Tanpa Reload Penuh)
+    async function toggleLockProduct(skuCode) {
+        const btn = document.getElementById('btn-lock-' + skuCode);
+        const col = document.getElementById('status-col-' + skuCode);
+        if (!btn || !col) return;
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        try {
+            const formData = new FormData();
+            formData.append('sku_code', skuCode);
+            formData.append('csrf_token', '{{ csrf_token() }}');
+
+            const resp = await fetch('{{ url_for("admin.failed_products_toggle_lock") }}', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData
+            });
+            const data = await resp.json();
+
+            if (data.success) {
+                if (data.is_admin_disabled) {
+                    btn.className = 'btn-act-round btn-act-unlock';
+                    btn.title = 'Buka Gembok (Aktifkan Kembali)';
+                    btn.innerHTML = '<i class="fas fa-lock-open"></i>';
+                    col.innerHTML = '<span class="badge-locked" title="Digembok oleh Admin"><i class="fas fa-lock"></i> DIGEMBOK</span>';
+                } else {
+                    btn.className = 'btn-act-round btn-act-lock';
+                    btn.title = 'Gembok Produk (Matikan Sekarang)';
+                    btn.innerHTML = '<i class="fas fa-lock"></i>';
+                    col.innerHTML = data.is_active 
+                        ? '<span class="badge-active-live" title="Aktif Normal di Website"><i class="fas fa-check-circle"></i> AKTIF</span>'
+                        : '<span class="badge-cutoff" title="Cut-off / Gangguan dari Provider"><i class="fas fa-times-circle"></i> CUT-OFF</span>';
+                }
+
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: data.message,
+                        showConfirmButton: false,
+                        timer: 2500
+                    });
+                }
+            } else {
+                alert(data.message || 'Gagal mengubah status gembok.');
+                btn.innerHTML = '<i class="fas fa-lock"></i>';
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Terjadi kesalahan koneksi.');
+            btn.innerHTML = '<i class="fas fa-lock"></i>';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function copyText(text, el) {
+        navigator.clipboard.writeText(text).then(() => {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: 'SKU Disalin: ' + text,
+                    showConfirmButton: false,
+                    timer: 1500
+                });
+            }
+        });
+    }
+</script>
+
+{% endblock %}
