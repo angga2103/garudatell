@@ -27,9 +27,9 @@ git subtree split --prefix=mobile-flutter -b hybrid-apk-main
 Write-Host "[3/4] Melakukan push branch main ke GitHub (ipay-apk)..." -ForegroundColor Cyan
 git push ipay-apk hybrid-apk-main:main --force
 
-Write-Host "[4/4] Memperbarui Release Tag v1.0.7 ke GitHub (ipay-apk)..." -ForegroundColor Cyan
-git tag -f v1.0.7 hybrid-apk-main
-git push ipay-apk v1.0.7 --force
+Write-Host "[4/4] Memperbarui Release Tag v2.0.0 ke GitHub (ipay-apk)..." -ForegroundColor Cyan
+git tag -f v2.0.0 hybrid-apk-main
+git push ipay-apk v2.0.0 --force
 
 Write-Host ""
 Write-Host "========================================================" -ForegroundColor Green

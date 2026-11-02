@@ -604,6 +604,23 @@ def create_app(test_config=None):
             'environment': 'production' if not app.debug else 'development'
         }), http_status
 
+    # Endpoint Profil Toko Dinamis untuk Sinkronisasi Kasir POS Native & Cetak Struk
+    @app.route('/api/store_info', methods=['GET'])
+    @csrf.exempt
+    def api_store_info():
+        from flask import jsonify
+        from app.services.setting_service import get_store_settings
+        st = get_store_settings()
+        return jsonify({
+            'success': True,
+            'name': st.get('name', 'IPAY'),
+            'tagline': st.get('tagline', 'Platform PPOB Terpercaya'),
+            'whatsapp_group': st.get('whatsapp_group', ''),
+            'receipt_footer': st.get('receipt_footer', 'Terima kasih !'),
+            'receipt_show_logo': st.get('receipt_show_logo', True),
+            'logo_url': st.get('logo_url', '')
+        })
+
     # Security Headers & Dynamic Gzip Compression Middleware
     @app.after_request
     def apply_security_and_compression(response):
