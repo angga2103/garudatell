@@ -1161,7 +1161,7 @@
             <!-- TAMPILAN FISIK STRUK THERMAL 58mm -->
             <div class="thermal-receipt" id="printableReceipt">
                 {% if store.logo_url and (store.receipt_show_logo is not defined or store.receipt_show_logo) %}
-                <img src="{{ store.logo_url }}" alt="Logo Toko" class="receipt-logo" id="storeReceiptLogo" crossorigin="anonymous">
+                <img src="{{ store.logo_url }}" alt="Logo Toko" class="receipt-logo" id="storeReceiptLogo">
                 {% endif %}
                 <div class="receipt-center receipt-bold" style="font-size: 15px; letter-spacing: 0.5px;">
                     {{ store.name|upper }}

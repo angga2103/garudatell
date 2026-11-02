@@ -616,6 +616,7 @@ def create_app(test_config=None):
         # Cache-Control untuk Aset Statis Lokal (Akselerasi Mobile WebView & Browser Caching)
         if request.path.startswith('/static/') and response.status_code == 200:
             response.headers['Cache-Control'] = 'public, max-age=604800, stale-while-revalidate=86400'
+            response.headers['Access-Control-Allow-Origin'] = '*'
 
         # Gzip compression
         import gzip
