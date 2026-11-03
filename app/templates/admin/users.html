@@ -498,6 +498,97 @@
     </div>
 </div>
 
+<!-- MODAL UNDUH REKENING KORAN PENGGUNA (PDF RESMI BANK-GRADE) -->
+<div id="adminRekeningKoranModal" class="modal-overlay" style="display: none;">
+    <div class="modal-box" style="max-width: 490px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 2px 6px rgba(220, 38, 38, 0.15);">
+                    <i class="fas fa-file-pdf"></i>
+                </div>
+                <div>
+                    <h3 style="margin: 0; font-size: 16px; font-weight: 900; color: #1e293b;">Rekening Koran Pengguna</h3>
+                    <div style="font-size: 11px; color: #64748b; margin-top: 1px;">Dokumen Pembukuan & Rekonsiliasi Saldo Resmi (PDF)</div>
+                </div>
+            </div>
+            <button type="button" onclick="closeRekeningKoranModal()" style="background: none; border: none; font-size: 20px; color: #94a3b8; cursor: pointer; padding: 4px;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Info Pengguna Card -->
+        <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <span style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Member / Toko Terpilih</span>
+                <div id="ark_user_name" style="font-size: 14px; font-weight: 900; color: #0f172a; margin-top: 2px;">-</div>
+                <div id="ark_user_phone" style="font-size: 11.5px; font-weight: 700; color: #059669; margin-top: 2px;">
+                    <i class="fab fa-whatsapp"></i> -
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <span style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">ID Akun</span>
+                <div id="ark_user_id_badge" style="font-size: 13px; font-weight: 900; color: #0284c7; background: #e0f2fe; padding: 3px 8px; border-radius: 6px; margin-top: 2px; display: inline-block;">
+                    #0
+                </div>
+            </div>
+        </div>
+
+        <input type="hidden" id="ark_user_id_val" value="">
+
+        <!-- Quick Preset Periode Buttons -->
+        <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 11px; font-weight: 800; color: #475569; margin-bottom: 6px;">
+                <i class="fas fa-magic" style="color: #6366f1;"></i> Pilihan Cepat:
+            </label>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
+                <button type="button" onclick="setArkQuickPreset(0)" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 4px; font-size: 11px; font-weight: 800; color: #334155; cursor: pointer; transition: 0.15s;">
+                    📅 Bulan Ini
+                </button>
+                <button type="button" onclick="setArkQuickPreset(1)" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 4px; font-size: 11px; font-weight: 800; color: #334155; cursor: pointer; transition: 0.15s;">
+                    ⏪ Bulan Lalu
+                </button>
+                <button type="button" onclick="setArkQuickPreset(2)" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 4px; font-size: 11px; font-weight: 800; color: #334155; cursor: pointer; transition: 0.15s;">
+                    ⏱️ 2 Bulan Lalu
+                </button>
+            </div>
+        </div>
+
+        <!-- Pilih Periode Bulan & Tahun -->
+        <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label style="font-size: 11px; font-weight: 800; color: #334155; margin: 0;">
+                    <i class="fas fa-calendar-alt" style="color: #059669;"></i> Periode Bulan Rekening Koran:
+                </label>
+                <span id="ark_loading_indicator" style="font-size: 10px; color: #0284c7; display: none;">
+                    <i class="fas fa-spinner fa-spin"></i> Memeriksa riwayat...
+                </span>
+            </div>
+
+            <select id="ark_period_select" style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-family: inherit; font-weight: 700; color: #1e293b; background: white; outline: none; box-sizing: border-box;">
+                <!-- Populated dynamically via JS -->
+            </select>
+        </div>
+
+        <!-- Notice Box -->
+        <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 10px 12px; margin-bottom: 18px; display: flex; align-items: flex-start; gap: 8px;">
+            <i class="fas fa-shield-alt" style="color: #059669; font-size: 14px; margin-top: 2px;"></i>
+            <div style="font-size: 11px; color: #065f46; line-height: 1.45;">
+                Dokumen resmi diterbitkan dengan kop surat Garuda Digital Media, nomor pengesahan digital, rincian debit/kredit, dan running balance saldo kronologis.
+            </div>
+        </div>
+
+        <!-- Modal Action Buttons -->
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="closeRekeningKoranModal()" style="flex: 1; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 11px; border-radius: 9px; font-weight: 800; font-size: 12.5px; cursor: pointer; transition: 0.2s;">
+                Batal
+            </button>
+            <button type="button" id="ark_btn_download" onclick="executeAdminDownloadKoran()" style="flex: 1.8; background: linear-gradient(135deg, #e11d48 0%, #be123c 100%); color: white; border: none; padding: 11px; border-radius: 9px; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 3px 8px rgba(225, 29, 72, 0.28); transition: 0.2s;">
+                <i class="fas fa-file-pdf"></i> Unduh Rekening Koran
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- STATS CARDS -->
 <div class="user-stats-grid">
     <div class="user-stat-card featured">
@@ -844,6 +935,12 @@
                                 <i class="fas fa-balance-scale"></i> Audit
                             </a>
                             {% endif %}
+                            <button type="button" 
+                                    onclick="openRekeningKoranModal('{{ u.id }}', '{{ u.name|replace('\'', '\\\'') }}', '{{ u.phone }}')"
+                                    title="Unduh Rekening Koran Bulanan (PDF)"
+                                    style="background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; padding: 5px 9px; border-radius: 7px; font-weight: 800; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: 0.2s;">
+                                <i class="fas fa-file-pdf" style="color: #e11d48;"></i> Koran
+                            </button>
                             <button type="button" 
                                     onclick="openStoreAdjustBalanceModal('{{ u.id }}', '{{ u.name|replace('\'', '\\\'') }}', '{{ u.balance or 0 }}')"
                                     title="Tambah / Potong Saldo Toko"
@@ -1406,6 +1503,153 @@
             }
         }
     }
+
+    // =====================================================================
+    // HANDLER MODAL UNDUH REKENING KORAN PENGGUNA (PDF)
+    // =====================================================================
+    const ARK_MONTH_NAMES = {
+        1: 'Januari', 2: 'Februari', 3: 'Maret', 4: 'April',
+        5: 'Mei', 6: 'Juni', 7: 'Juli', 8: 'Agustus',
+        9: 'September', 10: 'Oktober', 11: 'November', 12: 'Desember'
+    };
+
+    function openRekeningKoranModal(userId, userName, userPhone) {
+        document.getElementById('ark_user_id_val').value = userId;
+        document.getElementById('ark_user_name').innerText = userName || `Pengguna #${userId}`;
+        document.getElementById('ark_user_phone').innerHTML = `<i class="fab fa-whatsapp"></i> ${userPhone || '-'}`;
+        document.getElementById('ark_user_id_badge').innerText = `#${userId}`;
+
+        populateDefaultPeriodOptions();
+
+        const modal = document.getElementById('adminRekeningKoranModal');
+        if (modal) modal.style.display = 'flex';
+
+        fetchUserStatementMonths(userId);
+    }
+
+    function closeRekeningKoranModal() {
+        const modal = document.getElementById('adminRekeningKoranModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function populateDefaultPeriodOptions(activeMonthsSet = new Set()) {
+        const sel = document.getElementById('ark_period_select');
+        if (!sel) return;
+        const currentSelectedVal = sel.value;
+        sel.innerHTML = '';
+
+        const now = new Date();
+        for (let i = 0; i < 18; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const y = d.getFullYear();
+            const m = d.getMonth() + 1;
+            const key = `${m}_${y}`;
+            const hasData = activeMonthsSet.has(key);
+
+            const opt = document.createElement('option');
+            opt.value = key;
+
+            let label = `${ARK_MONTH_NAMES[m] || 'Bulan ' + m} ${y}`;
+            if (i === 0) {
+                label += ' (Bulan Berjalan)';
+            }
+            if (hasData) {
+                label += ' • [Ada Mutasi]';
+            }
+            opt.textContent = label;
+            sel.appendChild(opt);
+        }
+
+        if (currentSelectedVal) {
+            sel.value = currentSelectedVal;
+        }
+    }
+
+    function setArkQuickPreset(monthsAgo) {
+        const sel = document.getElementById('ark_period_select');
+        if (!sel) return;
+        const now = new Date();
+        const d = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
+        const targetKey = `${d.getMonth() + 1}_${d.getFullYear()}`;
+
+        let found = false;
+        for (let i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === targetKey) {
+                sel.selectedIndex = i;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            const opt = document.createElement('option');
+            opt.value = targetKey;
+            opt.textContent = `${ARK_MONTH_NAMES[d.getMonth() + 1]} ${d.getFullYear()}`;
+            sel.prepend(opt);
+            sel.selectedIndex = 0;
+        }
+    }
+
+    function fetchUserStatementMonths(userId) {
+        const indicator = document.getElementById('ark_loading_indicator');
+        if (indicator) indicator.style.display = 'inline-block';
+
+        fetch(`/admin/user/${userId}/statement-months`)
+            .then(res => res.json())
+            .then(data => {
+                if (indicator) indicator.style.display = 'none';
+                if (data.status === 'success' && Array.isArray(data.months) && data.months.length > 0) {
+                    const activeSet = new Set();
+                    data.months.forEach(item => {
+                        activeSet.add(`${item.month}_${item.year}`);
+                    });
+                    populateDefaultPeriodOptions(activeSet);
+                }
+            })
+            .catch(err => {
+                if (indicator) indicator.style.display = 'none';
+            });
+    }
+
+    function executeAdminDownloadKoran() {
+        const userId = document.getElementById('ark_user_id_val').value;
+        const sel = document.getElementById('ark_period_select');
+        if (!userId || !sel) return;
+
+        const parts = sel.value.split('_');
+        const month = parts[0];
+        const year = parts[1];
+
+        const btn = document.getElementById('ark_btn_download');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyiapkan PDF...';
+        }
+
+        const downloadUrl = `/admin/user/${userId}/rekening-koran?month=${month}&year=${year}`;
+        window.location.href = downloadUrl;
+
+        setTimeout(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+            closeRekeningKoranModal();
+        }, 2200);
+    }
+
+    window.addEventListener('click', function(e) {
+        const arkModal = document.getElementById('adminRekeningKoranModal');
+        if (arkModal && e.target === arkModal) {
+            closeRekeningKoranModal();
+        }
+    });
+
+    window.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            closeRekeningKoranModal();
+        }
+    });
 </script>
 
 {% endblock %}

@@ -193,7 +193,10 @@
             </div>
         </div>
     </div>
-    <div style="display: flex; gap: 10px;">
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <a href="{{ url_for('admin.download_user_rekening_koran', user_id=user.id) }}" target="_blank" style="background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;" title="Unduh Rekening Koran Bulan Berjalan (PDF)">
+            <i class="fas fa-file-pdf" style="color: #e11d48;"></i> Unduh Rekening Koran (PDF)
+        </a>
         <a href="{{ url_for('admin.users') }}" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
             <i class="fas fa-arrow-left"></i> Kembali ke User Center
         </a>

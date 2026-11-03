@@ -2062,6 +2062,94 @@ def user_audit_saldo(user_id):
                            timeline=timeline,
                            cat_filter=cat_filter)
 
+
+# =====================================================================
+# REKENING KORAN PENGGUNA (UNDUH PDF RESMI BANK-GRADE)
+# =====================================================================
+@admin_bp.route('/user/<int:user_id>/rekening-koran')
+@admin_bp.route('/users/<int:user_id>/rekening-koran')
+def download_user_rekening_koran(user_id):
+    """
+    Endpoint untuk Admin mengunduh Rekening Koran Bulanan Pengguna (PDF).
+    Mendukung parameter query `month` (1-12) dan `year` (YYYY).
+    Default ke bulan dan tahun berjalan (WIB).
+    """
+    if not session.get('admin_logged_in'):
+        return redirect(url_for('admin.login'))
+
+    from flask import send_file, flash, redirect, url_for
+    import re
+    from app.models.user import User
+    from app.services.mutasi_service import get_user_mutations
+    from app.services.pdf_statement_service import generate_monthly_statement_pdf
+
+    user = User.query.get_or_404(user_id)
+
+    now_wib = datetime.utcnow() + timedelta(hours=7)
+    try:
+        req_month = request.args.get('month', default=now_wib.month, type=int)
+        req_year = request.args.get('year', default=now_wib.year, type=int)
+    except Exception:
+        req_month = now_wib.month
+        req_year = now_wib.year
+
+    if not req_month or req_month < 1 or req_month > 12:
+        req_month = now_wib.month
+    if not req_year or req_year < 2020 or req_year > 2035:
+        req_year = now_wib.year
+
+    try:
+        statement_data = get_user_mutations(user.id, month=req_month, year=req_year)
+        pdf_buffer = generate_monthly_statement_pdf(user, req_month, req_year, statement_data)
+
+        # Bersihkan nama untuk nama file yang rapi & aman
+        clean_name = re.sub(r'[^a-zA-Z0-9_-]', '_', user.name or f"User_{user.id}").strip('_')
+        filename = f"Rekening_Koran_iPay_{req_year}_{req_month:02d}_{clean_name}_{user.id}.pdf"
+
+        return send_file(
+            pdf_buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename
+        )
+    except Exception as err:
+        import traceback
+        traceback.print_exc()
+        flash(f"Gagal mengunduh Rekening Koran untuk {user.name}: {str(err)}", "danger")
+        return redirect(url_for('admin.users'))
+
+
+@admin_bp.route('/user/<int:user_id>/statement-months')
+@admin_bp.route('/users/<int:user_id>/statement-months')
+def get_user_statement_months_ajax(user_id):
+    """
+    Endpoint JSON untuk mengambil daftar bulan yang memiliki riwayat mutasi
+    pada pengguna tertentu, untuk mengisi dropdown periode di modal unduh Rekening Koran.
+    """
+    if not session.get('admin_logged_in'):
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+
+    from app.models.user import User
+    from app.services.mutasi_service import get_user_available_mutation_months
+
+    user = User.query.get_or_404(user_id)
+    try:
+        months = get_user_available_mutation_months(user.id)
+        return jsonify({
+            'status': 'success',
+            'user_id': user.id,
+            'user_name': user.name,
+            'user_phone': user.phone,
+            'months': months
+        })
+    except Exception as err:
+        return jsonify({
+            'status': 'error',
+            'message': str(err),
+            'months': []
+        }), 500
+
+
 @admin_bp.route('/sync_vipreseller', methods=['POST'])
 def sync_vipreseller():
     from app.services.vip_reseller import VIPReseller
