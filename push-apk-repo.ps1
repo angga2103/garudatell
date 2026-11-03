@@ -27,9 +27,13 @@ git subtree split --prefix=mobile-flutter -b hybrid-apk-main
 Write-Host "[3/4] Melakukan push branch main ke GitHub (ipay-apk)..." -ForegroundColor Cyan
 git push ipay-apk hybrid-apk-main:main --force
 
-Write-Host "[4/4] Memperbarui Release Tag v2.1.0 ke GitHub (ipay-apk)..." -ForegroundColor Cyan
-git tag -f v2.1.0 hybrid-apk-main
-git push ipay-apk v2.1.0 --force
+$pubspecContent = Get-Content "mobile-flutter/pubspec.yaml" -Raw
+$versionMatch = [regex]::Match($pubspecContent, 'version:\s*([0-9]+\.[0-9]+\.[0-9]+)')
+$tagVersion = if ($versionMatch.Success) { "v" + $versionMatch.Groups[1].Value } else { "v2.1.1" }
+
+Write-Host "[4/4] Memperbarui Release Tag $tagVersion ke GitHub (ipay-apk)..." -ForegroundColor Cyan
+git tag -f $tagVersion hybrid-apk-main
+git push ipay-apk $tagVersion --force
 
 Write-Host ""
 Write-Host "========================================================" -ForegroundColor Green
