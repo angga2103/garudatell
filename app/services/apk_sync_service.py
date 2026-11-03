@@ -51,14 +51,28 @@ def fetch_latest_release_info():
 
 
 def get_current_cached_version():
-    """Membaca versi lokal yang tersimpan di server."""
+    """Membaca versi lokal yang tersimpan di server dengan field terformat."""
+    data = {}
     if os.path.isfile(VERSION_JSON_FILE):
         try:
             with open(VERSION_JSON_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
+                data = json.load(f)
         except Exception:
             pass
-    return {}
+
+    tag = data.get('tag_name') or 'v2.1.1'
+    size_bytes = data.get('size') or 31495650
+    formatted_size = f"{size_bytes / 1024 / 1024:.1f} MB".replace('.', ',')
+    clean_ver = tag.lstrip('v')
+
+    return {
+        'tag_name': tag,
+        'clean_version': clean_ver,
+        'size': size_bytes,
+        'formatted_size': formatted_size,
+        'download_url': data.get('download_url') or '/download/apk',
+        'synced_at': data.get('synced_at') or ''
+    }
 
 
 def download_apk_file(download_url, target_path, expected_size=None):
@@ -158,10 +172,10 @@ def sync_latest_apk(force=False):
         _sync_lock.release()
 
 
-def trigger_background_sync_if_needed(interval_seconds=3600):
+def trigger_background_sync_if_needed(interval_seconds=300):
     """
     Pemeriksaan cerdas tanpa menghambat respon web (Non-Blocking).
-    Jika interval waktu sudah lewat (> 1 jam dari pengecekan terakhir),
+    Jika interval waktu sudah lewat (> 5 menit dari pengecekan terakhir),
     jalankan sinkronisasi otomatis di background thread.
     """
     now = time.time()
@@ -174,7 +188,11 @@ def trigger_background_sync_if_needed(interval_seconds=3600):
         except Exception:
             pass
 
-    if now - last_check < interval_seconds and os.path.isfile(TARGET_APK_FILE):
+    cached_ver = get_current_cached_version()
+    # Jika tag lokal masih versi lama (< v2.1.1), abaikan interval dan langsung cek
+    is_outdated = cached_ver.get('tag_name') in ['v1.0.7', 'v2.0.0', 'v2.1.0']
+
+    if not is_outdated and now - last_check < interval_seconds and os.path.isfile(TARGET_APK_FILE):
         return  # Belum waktunya cek ulang
 
     # Catat waktu cek sekarang

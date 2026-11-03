@@ -1236,10 +1236,10 @@
                 <div class="pwa-text-wrapper">
                     <div class="pwa-app-title">
                         <span>Aplikasi Resmi GarudaTel iPay Android</span>
-                        <span class="pwa-tag-pill">v2.1.0</span>
+                        <span class="pwa-tag-pill">{{ apk_info.tag_name }}</span>
                     </div>
                     <div class="pwa-app-desc">
-                        Gunakan Aplikasi Android resmi (APK Native ~31,4 MB) untuk performa lebih cepat, fitur Kasir POS Offline, dan printer Bluetooth:
+                        Gunakan Aplikasi Android resmi (APK Native ~{{ apk_info.formatted_size }}) untuk performa lebih cepat, fitur Kasir POS Offline, dan printer Bluetooth:
                     </div>
                 </div>
             </div>
@@ -1253,12 +1253,12 @@
                         </div>
                         <div>
                             <div class="pwa-step-title">1. Unduh Aplikasi Android (APK Native)</div>
-                            <div class="pwa-step-sub" id="pwa-step-1-sub">Aplikasi Android Native v2.1.0 (~31,4 MB)</div>
+                            <div class="pwa-step-sub" id="pwa-step-1-sub">Aplikasi Android Native {{ apk_info.tag_name }} (~{{ apk_info.formatted_size }})</div>
                         </div>
                     </div>
                     <div id="pwa-step-1-action">
                         <a href="/download/apk" class="pwa-step-btn" id="pwa-btn-install" style="text-decoration: none;">
-                            <i class="fas fa-download"></i> Unduh APK v2.1.0
+                            <i class="fas fa-download"></i> Unduh APK {{ apk_info.tag_name }}
                         </a>
                     </div>
                 </div>
@@ -1267,7 +1267,7 @@
                 <div class="pwa-guide-box" id="pwa-manual-guide">
                     <div id="pwa-manual-guide-android">
                         📌 <b>Cara Pasang / Perbarui APK di HP Android:</b><br>
-                        1. Ketuk tombol <b>Unduh APK v2.1.0</b> di atas.<br>
+                        1. Ketuk tombol <b>Unduh APK {{ apk_info.tag_name }}</b> di atas.<br>
                         2. Setelah selesai, buka file <b>IPAY.apk</b> di panel notifikasi atau folder Download HP.<br>
                         3. Ketuk <b>Instal / Perbarui</b>. Seluruh data kasir offline dan riwayat tersimpan aman.
                     </div>
@@ -1505,8 +1505,8 @@
                     if (manualGuide) manualGuide.style.display = 'none';
                 } else {
                     step1Item.classList.remove('done');
-                    step1Sub.innerText = 'Aplikasi Android Native v2.1.0 (~31,4 MB)';
-                    step1Action.innerHTML = '<a href="/download/apk" class="pwa-step-btn" style="text-decoration: none;"><i class="fas fa-download"></i> Unduh APK v2.1.0</a>';
+                    step1Sub.innerText = 'Aplikasi Android Native ' + (window.LATEST_APK_VERSION || '{{ apk_info.tag_name }}') + ' (~' + (window.LATEST_APK_SIZE || '{{ apk_info.formatted_size }}') + ')';
+                    step1Action.innerHTML = '<a href="/download/apk" class="pwa-step-btn" style="text-decoration: none;"><i class="fas fa-download"></i> Unduh APK {{ apk_info.tag_name }}</a>';
                 }
             }
 
@@ -1542,7 +1542,7 @@
                 } else if (isStandalone) {
                     profPwaBadge.innerHTML = '<span style="color:#15803d; background:#dcfce7; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">✅ PWA Terpasang</span>';
                 } else {
-                    profPwaBadge.innerHTML = '<a href="/download/apk" style="color:#008779; text-decoration:none; background:#e6f7f5; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;"><i class="fas fa-download"></i> Unduh APK (v2.1.0)</a>';
+                    profPwaBadge.innerHTML = '<a href="/download/apk" style="color:#008779; text-decoration:none; background:#e6f7f5; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;"><i class="fas fa-download"></i> Unduh APK (' + (window.LATEST_APK_VERSION || '{{ apk_info.tag_name }}') + ')</a>';
                 }
             }
             var profNotifBadge = document.getElementById('profil-status-notif');

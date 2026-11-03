@@ -561,6 +561,22 @@ def create_app(test_config=None):
         except Exception:
             return dict(is_native_app=False)
 
+    # Global Context Processor: Informasi Versi Rilis APK Android Resmi (Dinamis)
+    @app.context_processor
+    def inject_apk_info():
+        try:
+            from app.services.apk_sync_service import get_current_cached_version
+            apk = get_current_cached_version()
+            return dict(apk_info=apk)
+        except Exception:
+            return dict(apk_info={
+                'tag_name': 'v2.1.1',
+                'clean_version': '2.1.1',
+                'size': 31495650,
+                'formatted_size': '31,5 MB',
+                'download_url': '/download/apk'
+            })
+
     # Template Filter: Format SN / Keterangan Bersih untuk Pengguna
     @app.template_filter('format_sn')
     def format_sn(sn_val, status=None):
