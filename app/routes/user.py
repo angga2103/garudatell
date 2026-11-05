@@ -3545,9 +3545,10 @@ def download_apk():
                         latest_mtime = mtime
                         selected_filename = fname
 
-    # 2. Fallback jika belum ada di static tapi ada di build flutter lokal
+    # 2. Fallback jika belum ada di static tapi ada di build flutter lokal atau root
     if not selected_filename:
         build_paths = [
+            os.path.join(BASE_DIR, 'IPAY.apk'),
             os.path.join(BASE_DIR, 'mobile-flutter', 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk'),
             os.path.join(BASE_DIR, 'mobile-flutter', 'build', 'app', 'outputs', 'apk', 'release', 'app-release.apk')
         ]
@@ -3559,11 +3560,21 @@ def download_apk():
                 selected_filename = 'IPAY.apk'
                 break
 
-    # 3. Fallback jika file lokal belum tersedia sama sekali di VPS:
-    # Arahkan langsung ke direct binary download rilis terbaru (bukan ke halaman web repo/releases)
+    # 3. Fallback jika file lokal belum ada di disk: lakukan sync otomatis di tempat
     if not selected_filename:
-        direct_raw_apk_url = 'https://github.com/angga2103/ipayHybirdapk/releases/latest/download/IPAY-release.apk'
-        return redirect(direct_raw_apk_url, code=302)
+        try:
+            from app.services.apk_sync_service import sync_latest_apk
+            ok, _, _ = sync_latest_apk(force=True)
+            target_synced = os.path.join(apk_dir, 'IPAY.apk')
+            if ok and os.path.isfile(target_synced):
+                selected_filename = 'IPAY.apk'
+        except Exception:
+            pass
+
+    # 4. Jika tetap belum siap, berikan respon aman tanpa membocorkan repo internal
+    if not selected_filename or not os.path.isfile(os.path.join(apk_dir, selected_filename)):
+        flash("File aplikasi resmi sedang dalam proses persiapan server. Silakan coba kembali dalam 1-2 menit.", "info")
+        return redirect(url_for('user.index'))
 
     response = send_from_directory(
         apk_dir,

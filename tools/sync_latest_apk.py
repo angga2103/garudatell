@@ -142,7 +142,7 @@ def sync_latest_apk(force=False):
         version_data = {
             'tag_name': tag_name,
             'size': final_size,
-            'download_url': download_url,
+            'download_url': 'https://ipay.my.id/download/apk',
             'synced_at': time.strftime('%Y-%m-%d %H:%M:%S')
         }
         with open(VERSION_JSON_FILE, 'w', encoding='utf-8') as f:

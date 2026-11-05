@@ -31,14 +31,22 @@ _sync_lock = threading.Lock()
 _is_syncing = False
 
 
+def _get_github_headers(accept_header='application/vnd.github.v3+json'):
+    token = os.getenv('GITHUB_TOKEN') or os.getenv('GH_TOKEN')
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) iPay-AutoSync/1.0',
+        'Accept': accept_header
+    }
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    return headers
+
+
 def fetch_latest_release_info():
     """Mengambil metadata rilis terbaru dari GitHub API."""
     req = urllib.request.Request(
         API_URL,
-        headers={
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) iPay-AutoSync/1.0',
-            'Accept': 'application/vnd.github.v3+json'
-        }
+        headers=_get_github_headers('application/vnd.github.v3+json')
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as res:
@@ -70,7 +78,7 @@ def get_current_cached_version():
         'clean_version': clean_ver,
         'size': size_bytes,
         'formatted_size': formatted_size,
-        'download_url': data.get('download_url') or '/download/apk',
+        'download_url': 'https://ipay.my.id/download/apk',
         'synced_at': data.get('synced_at') or ''
     }
 
@@ -80,10 +88,7 @@ def download_apk_file(download_url, target_path, expected_size=None):
     temp_path = f"{target_path}.tmp"
     req = urllib.request.Request(
         download_url,
-        headers={
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) iPay-Downloader/1.0',
-            'Accept': '*/*'
-        }
+        headers=_get_github_headers('*/*')
     )
 
     with urllib.request.urlopen(req, timeout=180) as resp, open(temp_path, 'wb') as out_file:
@@ -155,7 +160,7 @@ def sync_latest_apk(force=False):
         version_data = {
             'tag_name': tag_name,
             'size': final_size,
-            'download_url': download_url,
+            'download_url': 'https://ipay.my.id/download/apk',
             'synced_at': time.strftime('%Y-%m-%d %H:%M:%S')
         }
         with open(VERSION_JSON_FILE, 'w', encoding='utf-8') as f:
