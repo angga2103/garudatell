@@ -1018,41 +1018,96 @@ def sync_all_pending_admin():
 
 @admin_bp.route('/margin', methods=['GET', 'POST'])
 def margin():
+    from app.services.setting_service import get_setting_value, set_setting_value
+    from app.services.pricing_service import calculate_smart_price, enforce_manual_price_safety_guard
+
     if MarginTier.query.count() == 0:
         defaults = [
-            MarginTier(level=1, min_price=0, max_price=10000, margin=200),
-            MarginTier(level=2, min_price=10001, max_price=50000, margin=500),
-            MarginTier(level=3, min_price=50001, max_price=100000, margin=1000),
-            MarginTier(level=4, min_price=100001, max_price=500000, margin=2500),
-            MarginTier(level=5, min_price=500001, max_price=99999999, margin=5000)
+            MarginTier(level=1, min_price=0, max_price=12000, margin=500),
+            MarginTier(level=2, min_price=12001, max_price=50000, margin=800),
+            MarginTier(level=3, min_price=50001, max_price=100000, margin=1200),
+            MarginTier(level=4, min_price=100001, max_price=500000, margin=2000),
+            MarginTier(level=5, min_price=500001, max_price=99999999, margin=4000)
         ]
         db.session.bulk_save_objects(defaults)
         db.session.commit()
+
     if request.method == 'POST':
-        for i in range(1, 6):
-            tier = MarginTier.query.filter_by(level=i).first()
-            if tier:
-                tier.min_price = float(request.form.get(f'min_price_{i}', tier.min_price))
-                tier.max_price = float(request.form.get(f'max_price_{i}', tier.max_price))
-                tier.margin = float(request.form.get(f'margin_{i}', tier.margin))
-        db.session.commit()
-        flash('Rumus Auto-Tier berhasil diperbarui!', 'success')
-        return redirect(url_for('admin.margin'))
+        action_type = request.form.get('action_type', 'save_tiers')
+
+        if action_type == 'switch_mode':
+            new_mode = request.form.get('pricing_mode', 'tier_5_level')
+            if new_mode in ['tier_5_level', 'smart_category']:
+                set_setting_value('pricing_mode', new_mode, description='Mode Rumus Margin (tier_5_level / smart_category)')
+                apply_now = request.form.get('apply_now') == '1'
+                mode_label = 'Mode 1: 5 Level Dinamis (Sesuai Pengaturan Admin)' if new_mode == 'tier_5_level' else 'Mode 2: Khusus Kategori (Play Store Ready)'
+
+                if apply_now:
+                    tiers = MarginTier.query.order_by(MarginTier.level).all()
+                    products = Product.query.filter_by(is_manual_margin=False).all()
+                    update_count = 0
+                    for p in products:
+                        new_price = calculate_smart_price(p, tiers, pricing_mode=new_mode)
+                        if new_price > 0:
+                            p.sell_price = new_price
+                            update_count += 1
+
+                    manual_products = Product.query.filter_by(is_manual_margin=True).all()
+                    for mp in manual_products:
+                        enforce_manual_price_safety_guard(mp, mp.base_price)
+
+                    db.session.commit()
+                    flash(f'Sukses beralih ke {mode_label}! Sebanyak {update_count} harga produk langsung disinkronkan di katalog.', 'success')
+                else:
+                    flash(f'Mode margin berhasil diubah ke {mode_label}!', 'success')
+            return redirect(url_for('admin.margin'))
+
+        else: # action_type == 'save_tiers'
+            for i in range(1, 6):
+                tier = MarginTier.query.filter_by(level=i).first()
+                if tier:
+                    tier.min_price = float(request.form.get(f'min_price_{i}', tier.min_price))
+                    tier.max_price = float(request.form.get(f'max_price_{i}', tier.max_price))
+                    tier.margin = float(request.form.get(f'margin_{i}', tier.margin))
+            db.session.commit()
+
+            if request.form.get('apply_immediately') == '1':
+                current_mode = get_setting_value('pricing_mode', 'tier_5_level')
+                tiers = MarginTier.query.order_by(MarginTier.level).all()
+                products = Product.query.filter_by(is_manual_margin=False).all()
+                update_count = 0
+                for p in products:
+                    new_price = calculate_smart_price(p, tiers, pricing_mode=current_mode)
+                    if new_price > 0:
+                        p.sell_price = new_price
+                        update_count += 1
+                manual_products = Product.query.filter_by(is_manual_margin=True).all()
+                for mp in manual_products:
+                    enforce_manual_price_safety_guard(mp, mp.base_price)
+                db.session.commit()
+                flash(f'Rumus Auto-Tier berhasil disimpan dan {update_count} harga produk langsung disinkronkan!', 'success')
+            else:
+                flash('Rumus Auto-Tier berhasil diperbarui!', 'success')
+            return redirect(url_for('admin.margin'))
+
     tiers = MarginTier.query.order_by(MarginTier.level).all()
-    return render_template('admin/margin.html', tiers=tiers)
+    pricing_mode = get_setting_value('pricing_mode', 'tier_5_level')
+    return render_template('admin/margin.html', tiers=tiers, pricing_mode=pricing_mode)
 
 @admin_bp.route('/apply_auto_tier', methods=['POST'])
 def apply_auto_tier():
     from app.services.pricing_service import calculate_smart_price, enforce_manual_price_safety_guard
+    from app.services.setting_service import get_setting_value
+    pricing_mode = get_setting_value('pricing_mode', 'tier_5_level')
     tiers = MarginTier.query.order_by(MarginTier.level).all()
     products = Product.query.filter_by(is_manual_margin=False).all()
     update_count = 0
     for p in products:
-        new_price = calculate_smart_price(p, tiers)
+        new_price = calculate_smart_price(p, tiers, pricing_mode=pricing_mode)
         if new_price > 0:
             p.sell_price = new_price
             update_count += 1
-            
+
     # Periksa safety guard pada produk yang dikunci manual
     manual_products = Product.query.filter_by(is_manual_margin=True).all()
     safety_count = 0
@@ -1060,11 +1115,12 @@ def apply_auto_tier():
         is_trig, _ = enforce_manual_price_safety_guard(mp, mp.base_price)
         if is_trig:
             safety_count += 1
-            
+
     db.session.commit()
-    safety_note = f" ({safety_count} produk manual dilindungi Safety Floor)" if safety_count > 0 else ""
-    flash(f'SUKSES: {update_count} produk berhasil diperbarui dengan rumus harga cerdas!{safety_note}', 'success')
-    return redirect(url_for('admin.produk'))
+    safety_note = f' ({safety_count} produk manual dilindungi Safety Floor)' if safety_count > 0 else ''
+    mode_name = 'Mode 1 (5 Level Dinamis)' if pricing_mode == 'tier_5_level' else 'Mode 2 (Khusus Kategori - Play Store Ready)'
+    flash(f'SUKSES: {update_count} produk berhasil diperbarui menggunakan {mode_name}!{safety_note}', 'success')
+    return redirect(url_for('admin.margin'))
 
 @admin_bp.route('/edit_margin/<int:id>', methods=['POST'])
 def edit_margin(id):

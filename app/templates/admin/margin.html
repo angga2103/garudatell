@@ -23,6 +23,60 @@
         box-shadow: 0 1px 3px rgba(0,0,0,0.04);
         margin-bottom: 24px;
     }
+    .mode-selector-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+        margin-top: 14px;
+    }
+    .mode-card {
+        border-radius: 12px;
+        padding: 20px;
+        border: 2px solid #E2E8F0;
+        background: #FFFFFF;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: all 0.2s ease;
+    }
+    .mode-card.active-mode {
+        border-color: #059669;
+        background: #F0FDF4;
+        box-shadow: 0 4px 14px rgba(5, 150, 105, 0.12);
+    }
+    .mode-card.standby-mode {
+        border-color: #CBD5E1;
+        background: #FAFAFA;
+    }
+    .mode-card.standby-mode:hover {
+        border-color: #94A3B8;
+        background: #FFFFFF;
+    }
+    .mode-badge-active {
+        background: #10B981;
+        color: white;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 5px 12px;
+        border-radius: 99px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        letter-spacing: 0.3px;
+    }
+    .mode-badge-standby {
+        background: #E2E8F0;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 5px 12px;
+        border-radius: 99px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        letter-spacing: 0.3px;
+    }
     .tier-row {
         display: flex;
         gap: 12px;
@@ -83,28 +137,180 @@
         font-size: 16px;
         margin-top: 18px;
     }
+    .btn-switch-action {
+        width: 100%;
+        padding: 11px 16px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.15s ease;
+        border: none;
+    }
 </style>
 {% endblock %}
 
 {% block admin_content %}
 
+<!-- SAKLAR PILIHAN MODE MARGIN -->
+<div class="tier-config-card" style="border: 2px solid {% if pricing_mode == 'tier_5_level' %}#059669{% else %}#0284C7{% endif %}; background: #F8FAFC;">
+    <div style="border-bottom: 1px solid #E2E8F0; padding-bottom: 14px; margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h3 style="margin: 0; color: #0F172A; font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-sliders-h" style="color: {% if pricing_mode == 'tier_5_level' %}#059669{% else %}#0284C7{% endif %};"></i>
+                    Saklar Pilihan Mode Rumus Margin
+                </h3>
+                <div style="font-size: 12.5px; color: #475569; margin-top: 4px;">
+                    Tentukan strategi rumus margin aktif sistem. Anda dapat mengaktifkan <b>Rumus 1 (5 Level Dinamis)</b> sekarang, dan beralih ke <b>Rumus 2 (Khusus Kategori / Play Store)</b> nanti saat masuk Play Store dengan satu klik.
+                </div>
+            </div>
+            <div>
+                {% if pricing_mode == 'tier_5_level' %}
+                <span style="background: #ECFDF5; color: #047857; border: 1.5px solid #10B981; font-size: 12px; font-weight: 800; padding: 6px 14px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-check-circle" style="color: #10B981;"></i> MODE AKTIF: RUMUS 1 (5 LEVEL DINAMIS)
+                </span>
+                {% else %}
+                <span style="background: #EFF6FF; color: #1D4ED8; border: 1.5px solid #3B82F6; font-size: 12px; font-weight: 800; padding: 6px 14px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fab fa-google-play" style="color: #3B82F6;"></i> MODE AKTIF: RUMUS 2 (PLAY STORE READY)
+                </span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 2 PILIHAN MODE -->
+    <div class="mode-selector-grid">
+
+        <!-- KARTU MODE 1: 5 LEVEL DINAMIS (AKTIF SAAT INI) -->
+        <div class="mode-card {% if pricing_mode == 'tier_5_level' %}active-mode{% else %}standby-mode{% endif %}">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                    <h4 style="margin: 0; color: #065F46; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-layer-group" style="color: #059669;"></i> Rumus 1: 5 Level Dinamis
+                    </h4>
+                    {% if pricing_mode == 'tier_5_level' %}
+                    <span class="mode-badge-active"><i class="fas fa-check-circle"></i> SEDANG AKTIF</span>
+                    {% else %}
+                    <span class="mode-badge-standby"><i class="fas fa-pause-circle"></i> STANDBY</span>
+                    {% endif %}
+                </div>
+                <div style="font-size: 12.5px; color: #334155; line-height: 1.6; margin-bottom: 14px;">
+                    <b style="color: #065F46;">Rekomendasi Fase Saat Ini:</b>
+                    <ul style="margin: 6px 0 0 16px; padding: 0;">
+                        <li><b>Semua Kategori Produk</b> (PLN, Pulsa, Data, E-Wallet, Game) murni mengikuti 5 tingkatan modal yang Anda tentukan di tabel bawah.</li>
+                        <li>Contoh: Token PLN 20k modal ~20.050 masuk Level 2 (12k–50k) dan mendapat <b>untung Rp 800</b> (bukan cuma Rp 250).</li>
+                        <li>Memberikan margin keuntungan optimal & seragam untuk perkembangan konter/toko Anda saat ini.</li>
+                        <li>Tagihan pascabayar tetap terlindungi safety min admin Rp 3.500 (anti-rugi QRIS).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div style="margin-top: 14px; pt-2; border-top: 1px dashed #E2E8F0; padding-top: 12px;">
+                {% if pricing_mode == 'tier_5_level' %}
+                <button type="button" class="btn-switch-action" style="background: #059669; color: white; cursor: default;" disabled>
+                    <i class="fas fa-check-double"></i> Rumus Ini Sedang Digunakan Sistem
+                </button>
+                {% else %}
+                <form action="{{ url_for('admin.margin') }}" method="POST" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="action_type" value="switch_mode"/>
+                    <input type="hidden" name="pricing_mode" value="tier_5_level"/>
+                    <div style="margin-bottom: 8px;">
+                        <label style="font-size: 11.5px; color: #475569; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                            <input type="checkbox" name="apply_now" value="1" checked> Terapkan langsung ke seluruh produk sekarang
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-switch-action" style="background: #059669; color: white;" onclick="return confirm('Aktifkan Rumus 1 (5 Level Dinamis) sekarang? Seluruh produk akan mengikuti tabel 5 tier.');">
+                        <i class="fas fa-play-circle"></i> Aktifkan Rumus 1 Sekarang
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- KARTU MODE 2: KHUSUS KATEGORI (PLAY STORE READY) -->
+        <div class="mode-card {% if pricing_mode == 'smart_category' %}active-mode{% else %}standby-mode{% endif %}">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                    <h4 style="margin: 0; color: #1E40AF; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                        <i class="fab fa-google-play" style="color: #2563EB;"></i> Rumus 2: Khusus Kategori
+                    </h4>
+                    {% if pricing_mode == 'smart_category' %}
+                    <span class="mode-badge-active" style="background: #2563EB;"><i class="fas fa-check-circle"></i> SEDANG AKTIF</span>
+                    {% else %}
+                    <span class="mode-badge-standby" style="background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;"><i class="fas fa-store"></i> STANDBY (SIAP PLAY STORE)</span>
+                    {% endif %}
+                </div>
+                <div style="font-size: 12.5px; color: #334155; line-height: 1.6; margin-bottom: 14px;">
+                    <b style="color: #1E40AF;">Strategi Siap Play Store (Direct Net-Pricing):</b>
+                    <ul style="margin: 6px 0 0 16px; padding: 0;">
+                        <li>Menggunakan margin tipis & spesifik per kategori produk:
+                            <b>Token PLN flat +Rp 250</b>, Pulsa <b>+250 s/d +750</b>, Data <b>+600 s/d +1.500</b>, E-Wallet <b>+400 s/d +1.200</b>.
+                        </li>
+                        <li><b>Sangat Kompetitif:</b> Disiapkan saat aplikasi rilis di <b>Google Play Store</b> agar harga bersaing tajam dan memikat jutaan pengguna baru.</li>
+                        <li>Kategori lainnya di luar daftar khusus tetap menggunakan 5 Level Tier sebagai fallback.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div style="margin-top: 14px; pt-2; border-top: 1px dashed #E2E8F0; padding-top: 12px;">
+                {% if pricing_mode == 'smart_category' %}
+                <button type="button" class="btn-switch-action" style="background: #2563EB; color: white; cursor: default;" disabled>
+                    <i class="fas fa-check-double"></i> Rumus Ini Sedang Digunakan Sistem
+                </button>
+                {% else %}
+                <form action="{{ url_for('admin.margin') }}" method="POST" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <input type="hidden" name="action_type" value="switch_mode"/>
+                    <input type="hidden" name="pricing_mode" value="smart_category"/>
+                    <div style="margin-bottom: 8px;">
+                        <label style="font-size: 11.5px; color: #475569; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                            <input type="checkbox" name="apply_now" value="1" checked> Terapkan langsung ke seluruh produk sekarang
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-switch-action" style="background: #2563EB; color: white;" onclick="return confirm('Aktifkan Rumus 2 (Khusus Kategori / Play Store Ready) sekarang?');">
+                        <i class="fab fa-google-play"></i> Aktifkan Rumus 2 (Play Store)
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- KARTU ATUR RUMUS KEUNTUNGAN 5 LEVEL -->
 <div class="tier-config-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #F1F5F9; padding-bottom: 14px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #F1F5F9; padding-bottom: 14px; flex-wrap: wrap; gap: 8px;">
         <div>
             <h3 style="margin: 0; color: #1E293B; font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                 <i class="fas fa-cogs" style="color: #3A827F;"></i> Atur Rumus Keuntungan (5 Level Dinamis)
             </h3>
             <div style="font-size: 12px; color: #64748B; margin-top: 4px;">
-                Tentukan margin markup otomatis sesuai rentang harga modal dasar produk Digiflazz.
+                Tentukan rentang modal dasar produk dan keuntungan / margin yang diinginkan.
             </div>
         </div>
-        <span style="background: #E0F2FE; color: #0284C7; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 99px;">
-            5 Tier Aktif
-        </span>
+        <div>
+            {% if pricing_mode == 'tier_5_level' %}
+            <span style="background: #ECFDF5; color: #047857; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 99px; border: 1px solid #A7F3D0; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-check-circle" style="color: #10B981;"></i> AKTIF DIGUNAKAN UNTUK SEMUA PRODUK
+            </span>
+            {% else %}
+            <span style="background: #F1F5F9; color: #64748B; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 99px; border: 1px solid #CBD5E1; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-info-circle"></i> FALLBACK (Untuk produk di luar kategori khusus)
+            </span>
+            {% endif %}
+        </div>
     </div>
 
     <form action="{{ url_for('admin.margin') }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="action_type" value="save_tiers"/>
         {% for t in tiers %}
         <div class="tier-row">
             <div class="tier-badge">Level {{ t.level }}</div>
@@ -124,7 +330,10 @@
             </div>
         </div>
         {% endfor %}
-        <div style="margin-top: 20px;">
+        <div style="margin-top: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <label style="font-size: 12.5px; color: #475569; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="apply_immediately" value="1" checked> Sinkronkan langsung seluruh harga jual katalog produk setelah disimpan
+            </label>
             <button type="submit" class="adm-btn adm-btn-primary" style="padding: 12px 24px; font-size: 13px; font-weight: 800;">
                 <i class="fas fa-save"></i> Simpan Rumus Tier
             </button>
@@ -133,15 +342,30 @@
 </div>
 
 <!-- KARTU INFORMASI STRATEGI MARGIN KATEGORI CERDAS -->
-<div class="tier-config-card" style="border-left: 5px solid #00877a; background: #f0fdfa;">
-    <div style="margin-bottom: 14px;">
-        <h4 style="margin: 0; color: #005a52; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-layer-group" style="color: #00877a;"></i> Aturan Margin Khusus Kategori (Direct Net-Pricing)
-        </h4>
-        <p style="font-size: 12px; color: #134e4a; margin: 6px 0 0 0; line-height: 1.5;">
-            Untuk menjaga daya saing maksimal bagi pemilik konter pulsa dan loket pembayaran, sistem menerapkan margin cerdas per kategori:
-        </p>
+<div class="tier-config-card" style="border-left: 5px solid {% if pricing_mode == 'smart_category' %}#2563EB{% else %}#00877a{% endif %}; background: {% if pricing_mode == 'smart_category' %}#EFF6FF{% else %}#f0fdfa{% endif %};">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+        <div>
+            <h4 style="margin: 0; color: {% if pricing_mode == 'smart_category' %}#1E40AF{% else %}#005a52{% endif %}; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-layer-group" style="color: {% if pricing_mode == 'smart_category' %}#2563EB{% else %}#00877a{% endif %};"></i>
+                Aturan Margin Khusus Kategori (Direct Net-Pricing)
+            </h4>
+            <p style="font-size: 12px; color: {% if pricing_mode == 'smart_category' %}#1E3A8A{% else %}#134e4a{% endif %}; margin: 6px 0 0 0; line-height: 1.5;">
+                Untuk menjaga daya saing maksimal bagi pemilik konter pulsa dan loket pembayaran, sistem menyediakan strategi margin cerdas per kategori:
+            </p>
+        </div>
+        <div>
+            {% if pricing_mode == 'smart_category' %}
+            <span style="background: #DBEAFE; color: #1E40AF; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 99px; border: 1px solid #93C5FD; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-check-circle" style="color: #2563EB;"></i> SEDANG AKTIF DIGUNAKAN SISTEM
+            </span>
+            {% else %}
+            <span style="background: #FEF3C7; color: #92400E; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 99px; border: 1px solid #FDE68A; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-store"></i> STANDBY (Siap Aktif Saat Masuk Play Store)
+            </span>
+            {% endif %}
+        </div>
     </div>
+
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; font-size: 12px;">
         <div style="background: white; border: 1px solid #ccfbf1; padding: 10px 14px; border-radius: 8px;">
             <b style="color: #0f766e;"><i class="fas fa-mobile-alt"></i> Pulsa Reguler:</b><br>
@@ -168,7 +392,7 @@
             <span style="color: #475569;">Margin <b>+Rp 1.500</b><br>Biaya Admin Toko: <b>Rp 3.500 – Rp 4.000</b><br><i>(Proteksi anti-defisit gateway)</i></span>
         </div>
     </div>
-    <div style="margin-top: 10px; font-size: 11.5px; color: #0f766e;">
+    <div style="margin-top: 10px; font-size: 11.5px; color: {% if pricing_mode == 'smart_category' %}#1E40AF{% else %}#0f766e{% endif %};">
         <i class="fas fa-shield-alt"></i> <b>Kategori Umum / Lainnya:</b> Menggunakan rumus 5 Level Tier di atas sebagai fallback.
     </div>
 </div>
@@ -178,17 +402,18 @@
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
         <div style="max-width: 680px;">
             <h4 style="margin: 0; color: #92400E; font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                <i class="fas fa-rocket" style="color: #F59E0B;"></i> Terapkan Rumus Harga Cerdas ke Seluruh Produk
+                <i class="fas fa-rocket" style="color: #F59E0B;"></i> Terapkan Rumus Harga ke Seluruh Produk
             </h4>
             <p style="font-size: 12.5px; color: #78350F; margin: 8px 0 0 0; line-height: 1.6;">
-                Sistem akan menghitung ulang dan memperbarui Harga Jual <b>seluruh produk</b> di database berdasarkan strategi harga cerdas kategori di atas.<br>
+                Sistem akan menghitung ulang dan memperbarui Harga Jual <b>seluruh produk</b> di database berdasarkan mode aktif:
+                <b style="color: #047857;">{% if pricing_mode == 'tier_5_level' %}Mode 1 (5 Level Dinamis){% else %}Mode 2 (Khusus Kategori - Play Store Ready){% endif %}</b>.<br>
                 <span style="font-size: 11.5px; color: #047857;"><b>Proteksi Safety Floor:</b> Produk kunci manual admin tidak akan tertimpa. Namun jika harga modal Digiflazz naik melampaui harga manual Anda, sistem secara otomatis memasang Safety Floor agar terhindar dari kerugian.</span>
             </p>
         </div>
         <form action="{{ url_for('admin.apply_auto_tier') }}" method="POST" style="margin: 0;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
             <button type="submit" class="adm-btn adm-btn-primary" style="background: #F59E0B; border-color: #D97706; padding: 12px 20px; font-size: 13px; font-weight: 800; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);" onclick="return confirm('Yakin ingin merubah harga masal seluruh produk sekarang?');">
-                <i class="fas fa-magic"></i> Terapkan Auto-Tier ke Produk
+                <i class="fas fa-magic"></i> Terapkan Auto-Tier ke Produk ({% if pricing_mode == 'tier_5_level' %}Mode 1{% else %}Mode 2{% endif %})
             </button>
         </form>
     </div>
