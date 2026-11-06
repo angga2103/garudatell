@@ -68,7 +68,7 @@ def get_current_cached_version():
         except Exception:
             pass
 
-    tag = data.get('tag_name') or 'v2.1.1'
+    tag = data.get('tag_name') or 'v2.1.2'
     size_bytes = data.get('size') or 31495650
     formatted_size = f"{size_bytes / 1024 / 1024:.1f} MB".replace('.', ',')
     clean_ver = tag.lstrip('v')
@@ -166,6 +166,9 @@ def sync_latest_apk(force=False):
         with open(VERSION_JSON_FILE, 'w', encoding='utf-8') as f:
             json.dump(version_data, f, indent=2)
 
+        # Otomatis siarkan notifikasi pembaruan ke Web iPay
+        broadcast_apk_update_notification(tag_name)
+
         logger.info(f"[APK_SYNC] Sukses memperbarui APK ke {tag_name} ({final_size / 1024 / 1024:.2f} MB)")
         return True, f"Berhasil memperbarui file APK ke versi {tag_name} ({final_size / 1024 / 1024:.2f} MB).", version_data
 
@@ -175,6 +178,50 @@ def sync_latest_apk(force=False):
     finally:
         _is_syncing = False
         _sync_lock.release()
+
+
+def broadcast_apk_update_notification(tag_name):
+    """
+    Menyimpan notifikasi pembaruan APK ke database (tabel notifications)
+    sehingga seluruh mitra yang membuka web iPay mendapat notifikasi rilis resmi.
+    """
+    try:
+        from app.extensions import db
+        from app.models.notification import Notification
+
+        title = f"🚀 Pembaruan Aplikasi IPAY {tag_name} Telah Rilis!"
+        existing = Notification.query.filter(
+            Notification.title.like(f"%{tag_name}%"),
+            Notification.is_broadcast == True
+        ).first()
+
+        if existing:
+            return  # Sudah pernah disiarkan
+
+        message = (
+            f"Aplikasi resmi GarudaTel iPay telah diperbarui ke versi {tag_name} dengan fitur baru:\\n"
+            "• 📸 Foto Produk Offline & Auto-Kompresi: Simpan foto langsung di HP tanpa kuota, super hemat memori & anti-lag.\\n"
+            "• 🪄 Auto-Generate Kode Produk: Kode terisi otomatis dari singkatan nama barang saat tambah manual atau import Excel.\\n"
+            "• 📷 Scanner Barcode Kamera Cepat: Pindai barcode produk fisik dengan cepat dan akurat.\\n"
+            "• ⏸️ Tahan Antrean (Hold Cart): Simpan transaksi sementara saat pembeli lain antre.\\n"
+            "• 📲 Kirim Struk via WhatsApp: Bagikan nota belanja digital ke nomor WA pembeli secara rapi dan instan.\\n"
+            "• 🧾 Struk Thermal Rapi & Hemat Kertas: Format struk bersih, rapi, dan nama toko otomatis tersembunyi saat logo aktif.\\n\\n"
+            "Ketuk notifikasi ini untuk mengunduh dan memasang versi terbaru. Data kasir & transaksi Anda tersimpan aman!"
+        )
+
+        notif = Notification(
+            title=title,
+            message=message,
+            type='system',
+            link='/download/apk',
+            target_user_id=None,
+            is_broadcast=True
+        )
+        db.session.add(notif)
+        db.session.commit()
+        logger.info(f"[APK_SYNC] Sukses membuat notifikasi broadcast rilis {tag_name} di Web iPay.")
+    except Exception as e:
+        logger.error(f"[APK_SYNC] Gagal membuat notifikasi broadcast APK: {e}")
 
 
 def trigger_background_sync_if_needed(interval_seconds=300):
@@ -194,8 +241,8 @@ def trigger_background_sync_if_needed(interval_seconds=300):
             pass
 
     cached_ver = get_current_cached_version()
-    # Jika tag lokal masih versi lama (< v2.1.1), abaikan interval dan langsung cek
-    is_outdated = cached_ver.get('tag_name') in ['v1.0.7', 'v2.0.0', 'v2.1.0']
+    # Jika tag lokal masih versi lama (< v2.1.2), abaikan interval dan langsung cek
+    is_outdated = cached_ver.get('tag_name') in ['v1.0.7', 'v2.0.0', 'v2.1.0', 'v2.1.1']
 
     if not is_outdated and now - last_check < interval_seconds and os.path.isfile(TARGET_APK_FILE):
         return  # Belum waktunya cek ulang
