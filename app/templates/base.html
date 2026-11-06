@@ -1200,6 +1200,17 @@
                 <span class="sidebar-label">Pengaturan Printer</span>
                 <span class="badge" style="background:#008779; color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:auto;">POS</span>
             </a>
+
+            <a href="javascript:void(0)" onclick="triggerAppUpdateCheck();" class="sidebar-item" id="sidebarAppUpdate">
+                <i class="fas fa-cloud-arrow-down sidebar-icon" style="color: #10b981;"></i>
+                <span class="sidebar-label">Cek Pembaruan APK</span>
+                <span class="sidebar-badge" style="background: #10b981;" id="sidebarAppVersionBadge">{{ apk_info.tag_name if apk_info and apk_info.tag_name else 'v2.1.2' }}</span>
+            </a>
+
+            <a href="javascript:void(0)" onclick="triggerWhatsNew();" class="sidebar-item" id="sidebarWhatsNew">
+                <i class="fas fa-sparkles sidebar-icon" style="color: #8b5cf6;"></i>
+                <span class="sidebar-label">Apa yang Baru</span>
+            </a>
         </div>
 
         <!-- FOOTER PROFIL PENGGUNA -->
@@ -1373,6 +1384,34 @@
         }
     }
     window.openNativePrinterSettings = openPrinterSettings;
+
+    function triggerAppUpdateCheck() {
+        if (window.checkAppUpdate && typeof window.checkAppUpdate === 'function') {
+            window.checkAppUpdate();
+        } else if (window.PrintChannel && typeof window.PrintChannel.postMessage === 'function') {
+            window.PrintChannel.postMessage(JSON.stringify({ type: 'check_update', action: 'check_update' }));
+        } else {
+            window.location.href = '/download/apk';
+        }
+        if (typeof toggleSidebarDrawer === 'function') {
+            toggleSidebarDrawer(false);
+        }
+    }
+    window.triggerAppUpdateCheck = triggerAppUpdateCheck;
+
+    function triggerWhatsNew() {
+        if (window.showWhatsNew && typeof window.showWhatsNew === 'function') {
+            window.showWhatsNew();
+        } else if (window.PrintChannel && typeof window.PrintChannel.postMessage === 'function') {
+            window.PrintChannel.postMessage(JSON.stringify({ type: 'whats_new', action: 'whats_new' }));
+        } else {
+            window.location.href = '/download/apk';
+        }
+        if (typeof toggleSidebarDrawer === 'function') {
+            toggleSidebarDrawer(false);
+        }
+    }
+    window.triggerWhatsNew = triggerWhatsNew;
 
     document.addEventListener('DOMContentLoaded', function() {
         try {
