@@ -103,34 +103,39 @@ def get_device_status():
 def extract_amount_from_text(text):
     """
     Mengekstrak nominal Rupiah dari teks notifikasi DANA.
-    Mendukung format: 'Rp 50.047', 'Rp50.047', 'Rp 50,047', atau 'sebesar 50047'.
+    Mendukung format: 'Rp 50.047', 'Rp50.047', 'Rp. 50.047', 'Rp 50,047', 'IDR 50.047', atau 'sebesar 50047'.
     """
     if not text:
         return None
-    # 1. Cari pola Rp dengan pemisah ribuan titik atau koma
-    m = re.search(r'Rp\s?([0-9\.\,]+)', str(text), re.IGNORECASE)
-    if m:
-        raw_clean = m.group(1).replace('.', '').replace(',', '')
-        try:
-            val = int(raw_clean)
-            if val > 0:
-                return val
-        except Exception:
-            pass
 
-    # 2. Cari pola kata kunci 'sebesar' atau 'uang' diikuti angka
-    m2 = re.search(r'(?:sebesar|uang|saldo)\s+([0-9\.\,]+)', str(text), re.IGNORECASE)
+    clean_text = str(text)
+
+    # 1. Cari pola Rp atau Rp. atau IDR diikuti nominal
+    m = re.search(r'(?:Rp\.?|IDR)\s*([0-9\.\,]+)', clean_text, re.IGNORECASE)
+    if m:
+        raw_clean = re.sub(r'[^0-9]', '', m.group(1))
+        if raw_clean:
+            try:
+                val = int(raw_clean)
+                if val > 0:
+                    return val
+            except Exception:
+                pass
+
+    # 2. Cari pola kata kunci 'sebesar', 'uang', 'saldo', 'total', 'nominal', 'top up' diikuti angka
+    m2 = re.search(r'(?:sebesar|uang|saldo|total|nominal|top\s?up)\s*(?:Rp\.?|IDR)?\s*([0-9\.\,]+)', clean_text, re.IGNORECASE)
     if m2:
-        raw_clean = m2.group(1).replace('.', '').replace(',', '')
-        try:
-            val = int(raw_clean)
-            if val > 0:
-                return val
-        except Exception:
-            pass
+        raw_clean = re.sub(r'[^0-9]', '', m2.group(1))
+        if raw_clean:
+            try:
+                val = int(raw_clean)
+                if val > 0:
+                    return val
+            except Exception:
+                pass
 
     # 3. Fallback: Cari deretan angka nominal wajar (4 s/d 9 digit)
-    m3 = re.findall(r'\b\d{4,9}\b', str(text))
+    m3 = re.findall(r'\b\d{4,9}\b', clean_text)
     if m3:
         try:
             return int(m3[0])
@@ -151,6 +156,9 @@ def extract_sender_from_text(text):
         # Bersihkan kata-kata residu jika ada
         name = re.sub(r'\s+(melalui|lewat|pada).*$', '', name, flags=re.IGNORECASE).strip()
         return name[:50]
+    m_via = re.search(r'via\s+([^,\.\n\r]+)', str(text), re.IGNORECASE)
+    if m_via:
+        return f"Via {m_via.group(1).strip()[:40]}"
     return "Member DANA"
 
 

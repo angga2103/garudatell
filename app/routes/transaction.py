@@ -2069,16 +2069,26 @@ def callback_dana_mutasi():
     is_charging = raw_json.get('charging') or raw_json.get('is_charging') or form_data.get('charging')
     record_device_heartbeat(battery=battery, is_charging=is_charging, client_ip=client_ip)
 
-    # 3. Ekstraksi Nominal
+    # 3. Ekstraksi Nominal & Isi Notifikasi (Mendukung PayHook, Tasker, Macrodroid, SMS Forwarder)
     text_content = (
         raw_json.get('text') or raw_json.get('message') or raw_json.get('body') or
+        raw_json.get('raw_text') or raw_json.get('rawText') or
+        raw_json.get('notification') or raw_json.get('content') or
         raw_json.get('big_text') or raw_json.get('subtext') or
-        form_data.get('text') or form_data.get('message') or form_data.get('body') or ''
+        form_data.get('text') or form_data.get('message') or form_data.get('body') or
+        form_data.get('raw_text') or ''
     )
-    title_content = raw_json.get('title') or form_data.get('title') or ''
+    title_content = (
+        raw_json.get('title') or raw_json.get('header') or
+        form_data.get('title') or ''
+    )
     combined_text = f"{title_content} {text_content}".strip()
 
-    raw_amt = raw_json.get('amount') or raw_json.get('nominal') or form_data.get('amount') or form_data.get('nominal')
+    raw_amt = (
+        raw_json.get('amount') or raw_json.get('nominal') or raw_json.get('value') or
+        raw_json.get('total') or raw_json.get('total_amount') or
+        form_data.get('amount') or form_data.get('nominal')
+    )
     amount = None
     if raw_amt is not None and str(raw_amt).strip() != '':
         if isinstance(raw_amt, (int, float)):
@@ -2092,24 +2102,33 @@ def callback_dana_mutasi():
     if not amount and combined_text:
         amount = extract_amount_from_text(combined_text)
 
+    # 4. Ekstraksi Pengirim & Identitas Event PayHook
+    sender = (
+        raw_json.get('counterparty') or raw_json.get('sender') or raw_json.get('sender_name') or
+        raw_json.get('from') or raw_json.get('source') or
+        form_data.get('counterparty') or form_data.get('sender') or form_data.get('sender_name')
+    )
+    if not sender and combined_text:
+        sender = extract_sender_from_text(combined_text)
+
+    event_id = raw_json.get('event_id') or raw_json.get('eventId') or raw_json.get('id')
+
+    # Catat log lengkap untuk keperluan audit real-time
+    print(f"[DANA/PAYHOOK WEBHOOK RECEIVED] IP: {client_ip} | Amount: {amount} | Sender: {sender} | EventID: {event_id} | Text: '{combined_text[:120]}'")
+    try:
+        current_app.logger.info(f"[PAYHOOK WEBHOOK] IP: {client_ip} | Amount: {amount} | Sender: {sender} | Event: {event_id} | Payload: {raw_json or form_data}")
+    except Exception:
+        pass
+
     if not amount:
-        print(f"[DANA CALLBACK] Ping / Notifikasi tanpa nominal uang diterima dari {client_ip}")
+        print(f"[DANA CALLBACK] Ping / Notifikasi tanpa nominal uang diterima dari {client_ip} (Raw: {raw_json or form_data})")
         return jsonify({
             'status': 'ok',
             'message': 'Heartbeat / Ping terhubung berhasil dicatat.',
             'device_status': 'online'
         }), 200
 
-    # 4. Ekstraksi Pengirim
-    sender = (
-        raw_json.get('sender') or raw_json.get('sender_name') or raw_json.get('from') or
-        form_data.get('sender') or form_data.get('sender_name') or form_data.get('from')
-    )
-    if not sender and combined_text:
-        sender = extract_sender_from_text(combined_text)
-
     # 5. Eksekusi Pencocokan & Tambah Saldo
-    event_id = raw_json.get('event_id')
     ok, msg, trx = process_incoming_dana_mutation(amount, sender_name=sender, raw_text=combined_text, event_id=event_id)
 
     if ok and trx:
