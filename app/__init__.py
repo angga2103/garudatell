@@ -570,10 +570,10 @@ def create_app(test_config=None):
             return dict(apk_info=apk)
         except Exception:
             return dict(apk_info={
-                'tag_name': 'v2.2.2',
-                'clean_version': '2.2.2',
-                'size': 31495650,
-                'formatted_size': '31,5 MB',
+                'tag_name': 'v2.2.4',
+                'clean_version': '2.2.4',
+                'size': 42093402,
+                'formatted_size': '42,1 MB',
                 'download_url': '/download/apk'
             })
 
