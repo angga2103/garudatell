@@ -1435,7 +1435,7 @@
                 var path = parsed.pathname;
                 if (path === window.location.pathname) return;
                 // Jangan prefetch link logout, API, admin aksi, transaksi pembayaran
-                if (/logout|api|admin|delete|confirm|checkout|trx|action|order|pay/i.test(path)) return;
+                if (/logout|api|admin|delete|confirm|checkout|trx|action|order|pay|download|rekening-koran|\.pdf/i.test(path)) return;
                 prefetched.add(url);
                 var link = document.createElement('link');
                 link.rel = 'prefetch';
@@ -1465,6 +1465,7 @@
             var a = e.target.closest('a');
             if (a) clearTimeout(hoverTimer);
         }, { passive: true });
+
     })();
     </script>
 
@@ -1905,7 +1906,7 @@
                 var url = new URL(href, window.location.origin);
                 if (url.origin !== window.location.origin) return;
                 var p = url.pathname;
-                if (p.startsWith('/admin') || p.startsWith('/auth/logout') || p.includes('/delete') || p.includes('/bayar') || p.includes('/claim')) return;
+                if (p.startsWith('/admin') || p.startsWith('/auth/logout') || p.startsWith('/download') || p.includes('/download-pdf') || p.includes('/rekening-koran') || p.endsWith('.pdf') || p.includes('/delete') || p.includes('/bayar') || p.includes('/claim')) return;
 
                 prefetched.add(href);
                 var link = document.createElement('link');
@@ -1938,6 +1939,20 @@
                 }
             }
         }, { passive: true });
+
+        // Pastikan link target="_blank" di dalam WebView APK tetap terbuka mulus (tidak diabaikan Android WebView)
+        var isApkWebView = window.isIpayNativeApp || window.isIpayNative || navigator.userAgent.indexOf('IPAY_NATIVE_APP') !== -1 || document.cookie.indexOf('gt_native_client=true') !== -1;
+        if (isApkWebView) {
+            document.addEventListener('click', function(e) {
+                var a = e.target.closest('a');
+                if (a && a.getAttribute('target') === '_blank' && a.href && !a.href.startsWith('javascript:')) {
+                    if (a.href.indexOf('whatsapp') === -1 && a.href.indexOf('wa.me') === -1) {
+                        e.preventDefault();
+                        window.location.href = a.href;
+                    }
+                }
+            });
+        }
     })();
     </script>
 </body>

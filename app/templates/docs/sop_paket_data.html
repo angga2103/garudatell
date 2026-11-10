@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}SOP Transaksi Paket Data & Masa Aktif - {{ store.name if store and store.name else 'IPAY.my.id' }}{% endblock %}
+
+{% block head %}
+<style>
+    .sop-wrapper {
+        max-width: 820px;
+        margin: 0 auto;
+        padding-bottom: 60px;
+    }
+    .sop-hero {
+        background: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
+        border-bottom-left-radius: 28px;
+        border-bottom-right-radius: 28px;
+        padding: 20px 20px 28px 20px;
+        margin: -15px -15px 22px -15px;
+        color: white;
+        box-shadow: 0 10px 28px rgba(147, 51, 234, 0.22);
+    }
+    .sop-top-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+    }
+    .sop-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: white;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 13px;
+        background: rgba(255, 255, 255, 0.18);
+        padding: 7px 14px;
+        border-radius: 20px;
+        backdrop-filter: blur(8px);
+        transition: 0.2s;
+    }
+    .sop-back-btn:hover { background: rgba(255, 255, 255, 0.28); color: white; }
+
+    .sop-download-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #1e293b;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 12px;
+        background: #fef08a;
+        padding: 7px 14px;
+        border-radius: 20px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transition: 0.2s;
+    }
+    .sop-download-btn:hover { background: #fde047; transform: translateY(-1px); }
+
+    .sop-title-box {
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 18px;
+        padding: 18px 16px;
+        text-align: center;
+    }
+    .sop-title-main {
+        font-size: 1.5rem;
+        font-weight: 900;
+        color: #facc15;
+        letter-spacing: 0.5px;
+        margin-bottom: 6px;
+    }
+    .sop-subtitle {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #f8fafc;
+        line-height: 1.4;
+    }
+
+    .sop-tujuan-box {
+        background: #fef08a;
+        border: 2px solid #0f172a;
+        border-radius: 16px;
+        padding: 14px 16px;
+        margin-bottom: 20px;
+        color: #0f172a;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        font-weight: 600;
+    }
+    .sop-tujuan-badge {
+        display: inline-block;
+        background: white;
+        border: 1.5px solid #0f172a;
+        border-radius: 8px;
+        padding: 2px 8px;
+        font-weight: 900;
+        margin-right: 6px;
+    }
+
+    .sop-helper-card {
+        background: #eff6ff;
+        border: 2px solid #3b82f6;
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 20px;
+    }
+    .sop-helper-title {
+        font-weight: 900;
+        color: #1e40af;
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .sop-helper-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+    }
+    .btn-helper {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+    .btn-helper-copy { background: #2563eb; color: white; }
+    .btn-helper-update { background: #059669; color: white; }
+
+    .tahap-pill {
+        display: inline-block;
+        background: #10b981;
+        color: #0f172a;
+        border: 2px solid #0f172a;
+        font-weight: 900;
+        font-size: 0.85rem;
+        padding: 7px 16px;
+        border-radius: 12px;
+        margin-bottom: 14px;
+        letter-spacing: 0.3px;
+    }
+
+    .sop-step-card {
+        background: white;
+        border: 2px solid #0f172a;
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 14px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+    }
+    .step-badge {
+        display: inline-block;
+        background: #f5f3ff;
+        border: 1.5px solid #0f172a;
+        color: #6d28d9;
+        font-weight: 900;
+        font-size: 0.82rem;
+        padding: 4px 12px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+    }
+    .sop-list {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 0.82rem;
+        color: #1e293b;
+        line-height: 1.6;
+        font-weight: 500;
+    }
+    .sop-list li { margin-bottom: 6px; }
+
+    .sop-alert-danger {
+        background: #fff1f2;
+        border: 2px solid #0f172a;
+        border-radius: 16px;
+        padding: 16px;
+        margin: 18px 0 24px 0;
+    }
+    .sop-alert-banner {
+        background: #e11d48;
+        color: white;
+        font-weight: 900;
+        font-size: 0.82rem;
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 1.5px solid #0f172a;
+        margin-bottom: 12px;
+        text-align: center;
+    }
+
+    .sop-table-wrap {
+        overflow-x: auto;
+        border: 2px solid #0f172a;
+        border-radius: 14px;
+        margin-bottom: 20px;
+        background: white;
+    }
+    .sop-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+    }
+    .sop-table th {
+        background: #e2e8f0;
+        color: #0f172a;
+        font-weight: 900;
+        text-align: left;
+        padding: 11px 12px;
+        border-bottom: 2px solid #0f172a;
+        border-right: 1px solid #94a3b8;
+    }
+    .sop-table td {
+        padding: 11px 12px;
+        border-bottom: 1px solid #cbd5e1;
+        border-right: 1px solid #cbd5e1;
+        vertical-align: top;
+        color: #1e293b;
+        line-height: 1.55;
+    }
+    .sop-table tr:last-child td { border-bottom: none; }
+    .sop-table td:last-child, .sop-table th:last-child { border-right: none; }
+
+    .sop-footer-note {
+        background: #e0f2fe;
+        border: 2px dashed #0284c7;
+        border-radius: 14px;
+        padding: 14px 16px;
+        text-align: center;
+        color: #0369a1;
+        font-weight: 800;
+        font-size: 0.8rem;
+        line-height: 1.5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sop-wrapper">
+    <!-- HERO -->
+    <div class="sop-hero">
+        <div class="sop-top-nav">
+            <a href="javascript:history.back()" onclick="if(document.referrer === '' || document.referrer.indexOf(window.location.host) === -1) { window.location.href='/'; return false; }" class="sop-back-btn">
+                <i class="fas fa-arrow-left"></i> Kembali
+            </a>
+            {% if not is_download_helper %}
+            <a href="/download/sop-paket-data?raw=1" class="sop-download-btn" onclick="return handleSopPdfDownload(event);">
+                <i class="fas fa-file-pdf"></i> Unduh PDF Asli
+            </a>
+            {% endif %}
+        </div>
+        <div class="sop-title-box">
+            <div class="sop-title-main">SOP {{ store.name if store and store.name else 'IPAY.MY.ID' }}</div>
+            <div class="sop-subtitle">Standar Operasional Prosedur (SOP)<br>Transaksi Penjualan Paket Data &amp; Masa Aktif</div>
+        </div>
+    </div>
+
+    {% if is_download_helper %}
+    <!-- HELPER BANNER UNTUK APK LAMA YANG BELUM SUPPORT DOWNLOAD LANGSUNG -->
+    <div class="sop-helper-card">
+        <div class="sop-helper-title">
+            <i class="fas fa-info-circle"></i> Panduan Unduh PDF dari Aplikasi APK
+        </div>
+        <div style="font-size: 0.78rem; color: #1e3a8a; line-height: 1.55;">
+            Anda sedang membuka dokumen melalui WebView APK yang belum mengaktifkan penangkap unduhan sistem. Seluruh isi SOP lengkap dapat langsung Anda baca di bawah ini. Jika Anda ingin menyimpan file PDF aslinya ke memori HP, silakan salin tautan unduhan dan buka di browser Chrome:
+        </div>
+        <div class="sop-helper-actions">
+            <button type="button" class="btn-helper btn-helper-copy" onclick="copySopDownloadUrl(this)">
+                <i class="fas fa-copy"></i> Salin Link Download PDF
+            </button>
+            <button type="button" class="btn-helper btn-helper-update" onclick="if(window.checkAppUpdate){window.checkAppUpdate();}else{alert('Silakan perbarui aplikasi IPAY melalui menu Profil > Update Aplikasi.');}">
+                <i class="fas fa-sync-alt"></i> Cek Update APK Terbaru
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TUJUAN SOP -->
+    <div class="sop-tujuan-box">
+        <span class="sop-tujuan-badge">Tujuan SOP:</span>
+        Menjamin paket data langsung masuk tanpa kendala, mencegah kerugian toko akibat transaksi gantung, dan menghindari komplain pelanggan karena masalah masa aktif kartu.
+    </div>
+
+    <!-- TAHAP 1 -->
+    <div class="tahap-pill">TAHAP 1: VERIFIKASI AWAL (WAJIB)</div>
+
+    <div class="sop-step-card">
+        <div class="step-badge">1. Catat &amp; Konfirmasi Nomor</div>
+        <ul class="sop-list">
+            <li>Minta pelanggan menyebutkan atau menulis nomor HP tujuan.</li>
+            <li>Bacakan ulang nomor dengan jeda (contoh: <b>0812-3456-7890</b>) untuk mencegah salah ketik meskipun hanya 1 angka.</li>
+        </ul>
+    </div>
+
+    <div class="sop-step-card">
+        <div class="step-badge">2. Pengecekan Masa Aktif (Krusial)</div>
+        <ul class="sop-list">
+            <li>Tanyakan kepada pelanggan atau bantu cek langsung sisa masa aktif kartu (via <code>*888#</code>, <code>*123#</code>, atau aplikasi resmi operator).</li>
+            <li><span style="display:inline-block; background:#ffe4e6; color:#be123c; border:1px solid #fda4af; border-radius:6px; padding:1px 6px; font-weight:800; font-size:0.75rem;">ATURAN:</span> <b>Jangan pernah menembak paket data jika kartu sudah berada di masa tenggang!</b></li>
+        </ul>
+    </div>
+
+    <!-- PERINGATAN KERAS -->
+    <div class="sop-alert-danger">
+        <div class="sop-alert-banner">
+            <i class="fas fa-exclamation-triangle"></i> PERINGATAN KERAS: JIKA MASA AKTIF HABIS / TENGGANG
+        </div>
+        <div style="font-size: 0.8rem; font-weight: 800; font-style: italic; color: #0f172a; margin-bottom: 8px;">
+            Jika nomor pelanggan sudah masuk masa tenggang, JALANKAN PROSEDUR BERIKUT:
+        </div>
+        <ul class="sop-list">
+            <li><b>Tawarkan Paket Masa Aktif Resmi:</b> Edukasi pelanggan dengan ramah bahwa paket data tidak akan masuk / tidak bisa dipakai jika masa aktif habis. Tawarkan pembelian <b>"Paket Masa Aktif"</b>, klik Menu Lainnya untuk memilih Paket Masa Aktif.</li>
+            <li><b>DILARANG KERAS Isi Pulsa Reguler Sebagai Solusi:</b> Jika sistem/biller pulsa reguler sedang down, server sering otomatis mengalihkan (<i>failover</i>) ke jalur <b>Pulsa Transfer / Bagi Pulsa</b>.</li>
+            <li><b>Akibat Fatal:</b> Pulsa transfer <b>TIDAK MENAMBAH MASA AKTIF</b>. Saldo konter akan terpotong, pulsa masuk ke pelanggan, tetapi kartu tetap tenggang dan paket data tetap gagal diinjeksi. Komplain akan panjang!</li>
+        </ul>
+    </div>
+
+    <!-- TAHAP 2 -->
+    <div class="tahap-pill">TAHAP 2: EKSEKUSI TRANSAKSI</div>
+
+    <div class="sop-step-card">
+        <div class="step-badge">1. Validasi Jenis Paket</div>
+        <ul class="sop-list">
+            <li>Pastikan paket yang dipilih sesuai dengan kriteria kartu (contoh: Promo Combo Sakti hanya untuk nomor tertentu yang terdaftar di sistem operator). Perhatikan Paket Spesifik seperti Games, TikTok, YouTube, Instagram artinya hanya bisa mengakses aplikasi yang disebutkan saja.</li>
+            <li>Jika pelanggan pindah jenis paket, ingatkan bahwa kuota lama mungkin hangus/tertimpa sesuai aturan provider.</li>
+        </ul>
+    </div>
+
+    <div class="sop-step-card">
+        <div class="step-badge">2. Proses Tembak &amp; SN (Serial Number)</div>
+        <ul class="sop-list">
+            <li>Pilih produk pada aplikasi server/PPOB.</li>
+            <li>Tunggu status hingga <b>SUKSES</b> dan muncul <b>SN (Serial Number)</b>. Transaksi yang sudah berstatus Proses dan Sukses tidak bisa dibatalkan.</li>
+            <li>Jika status <b>"Pending/Proses"</b>, jangan langsung diklik ulang ganda (<i>double-click</i>) agar saldo tidak terpotong dua kali. Minta pelanggan menunggu 1–2 menit.</li>
+        </ul>
+    </div>
+
+    <div class="sop-step-card">
+        <div class="step-badge">3. Pengecekan Akhir Bersama Pelanggan</div>
+        <ul class="sop-list">
+            <li>Sebelum pelanggan meninggalkan toko, minta mereka memastikan SMS notifikasi paket telah masuk.</li>
+            <li>Jika SN sudah keluar tapi internet belum aktif, arahkan pelanggan menyalakan <b>Mode Pesawat (Airplane Mode)</b> selama 10 detik lalu matikan lagi untuk me-refresh jaringan HP.</li>
+        </ul>
+    </div>
+
+    <!-- TAHAP 3 -->
+    <div class="tahap-pill" style="margin-top: 10px;">TAHAP 3: RESPONS CEPAT KOMPLAIN (TROUBLESHOOTING)</div>
+
+    <div class="sop-table-wrap">
+        <table class="sop-table">
+            <thead>
+                <tr>
+                    <th style="width: 36%;">Kasus / Kendala</th>
+                    <th>Tindakan Karyawan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><b>Saldo terpotong, SN ada, tapi internet pelanggan belum jalan.</b></td>
+                    <td>
+                        1. Cek HP pelanggan, pastikan data seluler menyala dan mengarah ke SIM card yang benar (jika Dual SIM).<br>
+                        2. Lakukan trik Mode Pesawat (10 detik).<br>
+                        3. Pastikan kartu benar-benar memiliki masa aktif.
+                    </td>
+                </tr>
+                <tr>
+                    <td><b>Transaksi Gagal Terus<br>(Status: Reject / Gagal Sistem)</b></td>
+                    <td>
+                        1. Jangan paksa transaksi berulang kali di produk yang sama.<br>
+                        2. Cek apakah nomor tersebut memiliki paket yang sama masih aktif / merupakan kartu pascabayar.<br>
+                        3. Tawarkan denominasi atau jenis paket lain jika jalur server sedang gangguan.
+                    </td>
+                </tr>
+                <tr>
+                    <td><b>Pelanggan ngotot isi pulsa untuk perpanjang masa aktif.</b></td>
+                    <td>
+                        Tegaskan dengan sopan: <i>"Mohon maaf Kak, untuk mencegah kegagalan sistem masuknya ke pulsa transfer yang tidak menambah masa aktif, kami sarankan beli 'Paket Masa Aktif' saja agar aman dan terjamin."</i>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="sop-footer-note">
+        Dicetak dan dipasang di area kasir / kerja operasional toko. Wajib dipatuhi untuk kelancaran transaksi dan kepuasan pelanggan.
+    </div>
+</div>
+
+<script>
+function copySopDownloadUrl(btn) {
+    var url = window.location.origin + '/download/sop-paket-data?raw=1';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function() {
+            var old = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Link Disalin! Buka di Chrome';
+            setTimeout(function() { btn.innerHTML = old; }, 3000);
+        }).catch(function() {
+            fallbackCopyText(url, btn);
+        });
+    } else {
+        fallbackCopyText(url, btn);
+    }
+}
+function fallbackCopyText(text, btn) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+        document.execCommand('copy');
+        var old = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check"></i> Link Disalin! Buka di Chrome';
+        setTimeout(function() { btn.innerHTML = old; }, 3000);
+    } catch (err) {
+        alert('Salin tautan berikut ke Chrome:\n' + text);
+    }
+    document.body.removeChild(ta);
+}
+function handleSopPdfDownload(e) {
+    // Jika dijalankan di APK baru yang sudah mendukung PrintChannel / native download, biarkan navigasi dicegat
+    return true;
+}
+</script>
+{% endblock %}

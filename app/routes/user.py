@@ -3501,7 +3501,17 @@ def delete_device_route(device_id):
 # ==========================================
 @user_bp.route('/download/sop-paket-data')
 def download_sop_paket_data():
-    """Mengunduh file resmi PDF SOP Transaksi Paket Data & Masa Aktif."""
+    """
+    Mengunduh file resmi PDF SOP Transaksi Paket Data & Masa Aktif.
+    Jika diakses langsung dari dalam WebView APK yang belum mendukung unduhan eksternal,
+    tampilkan halaman SOP interaktif lengkap dengan tombol salin tautan unduhan & cek update APK.
+    """
+    ua = request.headers.get('User-Agent', '')
+    is_raw = request.args.get('raw') == '1' or request.args.get('direct') == '1'
+
+    if 'IPAY_NATIVE_APP' in ua and not is_raw:
+        return render_template('docs/sop_paket_data.html', is_download_helper=True)
+
     docs_dir = os.path.join(BASE_DIR, 'app', 'static', 'docs')
     filename = 'SOP_Transaksi_Paket_Data.pdf'
     return send_from_directory(
@@ -3591,14 +3601,20 @@ def download_apk():
 
 @user_bp.route('/docs/sop-paket-data')
 def preview_sop_paket_data():
-    """Membuka pratinjau PDF SOP Transaksi Paket Data & Masa Aktif langsung di browser."""
-    docs_dir = os.path.join(BASE_DIR, 'app', 'static', 'docs')
-    filename = 'SOP_Transaksi_Paket_Data.pdf'
-    return send_from_directory(
-        docs_dir,
-        filename,
-        as_attachment=False
-    )
+    """
+    Membuka halaman SOP Transaksi Paket Data & Masa Aktif dalam format HTML responsif
+    agar terbaca mulus baik di Browser maupun di dalam WebView APK Android.
+    Gunakan ?raw=1 atau ?format=pdf untuk membuka file PDF mentah secara langsung.
+    """
+    if request.args.get('raw') == '1' or request.args.get('format') == 'pdf':
+        docs_dir = os.path.join(BASE_DIR, 'app', 'static', 'docs')
+        filename = 'SOP_Transaksi_Paket_Data.pdf'
+        return send_from_directory(
+            docs_dir,
+            filename,
+            as_attachment=False
+        )
+    return render_template('docs/sop_paket_data.html', is_download_helper=False)
 
 
 @user_bp.route('/syarat-ketentuan')
