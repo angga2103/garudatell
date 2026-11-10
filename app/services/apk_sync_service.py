@@ -199,13 +199,11 @@ def broadcast_apk_update_notification(tag_name):
             return  # Sudah pernah disiarkan
 
         message = (
-            f"Aplikasi resmi GarudaTel iPay telah diperbarui ke versi {tag_name} dengan fitur baru:\\n"
-            "• 📸 Foto Produk Offline & Auto-Kompresi: Simpan foto langsung di HP tanpa kuota, super hemat memori & anti-lag.\\n"
-            "• 🪄 Auto-Generate Kode Produk: Kode terisi otomatis dari singkatan nama barang saat tambah manual atau import Excel.\\n"
-            "• 📷 Scanner Barcode Kamera Cepat: Pindai barcode produk fisik dengan cepat dan akurat.\\n"
-            "• ⏸️ Tahan Antrean (Hold Cart): Simpan transaksi sementara saat pembeli lain antre.\\n"
-            "• 📲 Kirim Struk via WhatsApp: Bagikan nota belanja digital ke nomor WA pembeli secara rapi dan instan.\\n"
-            "• 🧾 Struk Thermal Rapi & Hemat Kertas: Format struk bersih, rapi, dan nama toko otomatis tersembunyi saat logo aktif.\\n\\n"
+            f"Aplikasi resmi GarudaTel iPay telah diperbarui ke versi {tag_name} dengan peningkatan penting:\n"
+            "• 📄 Download Rekening Koran PDF Langsung di APK: Unduh, pratinjau penuh, simpan PDF ke HP, atau bagikan ke WhatsApp tanpa keluar sesi login.\n"
+            "• 📘 Baca & Unduh SOP Paket Data Lebih Lancar: Viewer SOP responsif anti-layar putih serta unduhan PDF resmi SOP kasir langsung di aplikasi.\n"
+            "• 🔗 Perbaikan Navigasi WebView & Tautan Eksternal: Menangani tautan tab baru dan unduhan dokumen/backup secara native.\n"
+            "• 🛡️ Pembaruan Resmi via ipay.my.id: Unduhan installer dan pengecekan versi langsung melalui domain resmi.\n\n"
             "Ketuk notifikasi ini untuk mengunduh dan memasang versi terbaru. Data kasir & transaksi Anda tersimpan aman!"
         )
 
