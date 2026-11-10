@@ -1,40 +1,52 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ pos_settings.announcement_title or 'Aplikasi Kasir Web POS' }} - {{ store.name }}{% endblock %}
+{% block title %}Kasir Toko Offline + PPOB (Eksklusif APK Android) - {{ store.name if store and store.name else 'IPAY' }}{% endblock %}
 
 {% block head %}
 <style>
     :root {
         --pos-teal: #008779;
-        --pos-teal-dark: #005f55;
-        --pos-teal-light: #e6f6f4;
-        --pos-accent: #0284c7;
-        --pos-gold: #f59e0b;
+        --pos-teal-dark: #005b51;
+        --pos-emerald: #059669;
+        --pos-ink: #0f172a;
+        --pos-muted: #475569;
     }
 
     .pos-info-page {
-        padding-bottom: 90px;
+        padding-bottom: 100px;
+        max-width: 880px;
+        margin: 0 auto;
     }
 
-    /* TOP HEADER */
+    /* HERO HEADER */
     .pos-hero-header {
-        background: linear-gradient(135deg, #008779 0%, #004d44 100%);
-        padding: 24px 20px 48px 20px;
+        background: linear-gradient(135deg, #042f2e 0%, #006b5f 55%, #008779 100%);
+        padding: 24px 20px 58px 20px;
         color: white;
-        border-bottom-left-radius: 32px;
-        border-bottom-right-radius: 32px;
+        border-bottom-left-radius: 34px;
+        border-bottom-right-radius: 34px;
         position: relative;
-        box-shadow: 0 10px 30px rgba(0, 95, 85, 0.25);
+        box-shadow: 0 14px 36px rgba(0, 95, 85, 0.28);
         overflow: hidden;
     }
 
     .pos-hero-header::before {
         content: "";
         position: absolute;
-        top: -60px; right: -60px;
-        width: 180px; height: 180px;
+        top: -80px; right: -70px;
+        width: 240px; height: 240px;
         border-radius: 50%;
-        background: rgba(255, 255, 255, 0.08);
+        background: radial-gradient(circle, rgba(52, 211, 153, 0.28) 0%, rgba(52, 211, 153, 0) 70%);
+        pointer-events: none;
+    }
+
+    .pos-hero-header::after {
+        content: "";
+        position: absolute;
+        bottom: -60px; left: -50px;
+        width: 190px; height: 190px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(251, 191, 36, 0.16) 0%, rgba(251, 191, 36, 0) 70%);
         pointer-events: none;
     }
 
@@ -42,244 +54,346 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 22px;
+        gap: 10px;
+        margin-bottom: 20px;
         position: relative;
         z-index: 2;
+        flex-wrap: wrap;
     }
 
     .pos-back-btn {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 7px;
         color: white;
         text-decoration: none;
-        font-weight: 700;
-        font-size: 14px;
-        background: rgba(255, 255, 255, 0.18);
-        padding: 6px 14px;
-        border-radius: 20px;
+        font-weight: 800;
+        font-size: 13px;
+        background: rgba(255, 255, 255, 0.16);
+        padding: 7px 14px;
+        border-radius: 99px;
         backdrop-filter: blur(8px);
         transition: all 0.2s ease;
     }
-    .pos-back-btn:hover {
-        background: rgba(255, 255, 255, 0.3);
-        color: white;
-    }
+    .pos-back-btn:hover { background: rgba(255, 255, 255, 0.28); color: white; }
 
-    .pos-badge-status {
+    .pos-badge-apk {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: rgba(254, 240, 138, 0.22);
-        border: 1px solid rgba(254, 240, 138, 0.45);
-        color: #fef08a;
-        padding: 4px 12px;
-        border-radius: 20px;
+        background: rgba(16, 185, 129, 0.25);
+        border: 1px solid rgba(110, 231, 183, 0.55);
+        color: #a7f3d0;
+        padding: 5px 12px;
+        border-radius: 99px;
         font-size: 11px;
         font-weight: 800;
-        letter-spacing: 0.3px;
+        letter-spacing: 0.4px;
         text-transform: uppercase;
     }
 
     .pos-hero-title {
         font-size: 22px;
-        font-weight: 800;
-        line-height: 1.3;
+        font-weight: 900;
+        line-height: 1.28;
         margin: 0 0 10px 0;
         color: #ffffff;
+        position: relative;
+        z-index: 2;
+    }
+
+    .pos-hero-highlight {
+        color: #fde047;
     }
 
     .pos-hero-desc {
         font-size: 13px;
-        color: rgba(255, 255, 255, 0.9);
+        color: rgba(255, 255, 255, 0.92);
         line-height: 1.55;
-        margin: 0;
+        margin: 0 0 18px 0;
+        position: relative;
+        z-index: 2;
     }
 
-    /* PREVIEW CARD GLOW */
+    .pos-hero-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+        color: #0f172a;
+        font-size: 13.5px;
+        font-weight: 900;
+        padding: 12px 20px;
+        border-radius: 14px;
+        text-decoration: none;
+        box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
+        position: relative;
+        z-index: 2;
+        transition: all 0.2s ease;
+    }
+    .pos-hero-cta:hover {
+        transform: translateY(-2px);
+        color: #0f172a;
+        box-shadow: 0 12px 26px rgba(245, 158, 11, 0.45);
+    }
+
+    /* MAIN WRAPPER CARD */
     .pos-main-card {
         background: white;
-        border-radius: 24px;
-        margin: -24px 16px 20px 16px;
-        padding: 20px;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+        border-radius: 26px;
+        margin: -34px 12px 20px 12px;
+        padding: 20px 16px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
         position: relative;
         z-index: 3;
         border: 1px solid #f1f5f9;
     }
 
+    /* COMPARISON WEB/PWA VS APK */
+    .compare-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-bottom: 22px;
+    }
+    @media (min-width: 640px) {
+        .compare-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .compare-box {
+        border-radius: 18px;
+        padding: 16px;
+        border: 1.5px solid #e2e8f0;
+    }
+    .compare-box.web-box {
+        background: #f8fafc;
+    }
+    .compare-box.apk-box {
+        background: linear-gradient(145deg, #ecfdf5 0%, #f0fdfa 100%);
+        border: 2px solid #10b981;
+        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
+    }
+    .compare-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 13.5px;
+        font-weight: 900;
+    }
+    .compare-pill-rec {
+        background: #059669;
+        color: white;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 99px;
+    }
+    .compare-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+    .compare-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 7px;
+        color: #334155;
+        font-weight: 600;
+    }
+    .compare-list li:last-child { margin-bottom: 0; }
+
+    /* BANNER KASIR OFFLINE */
     .pos-preview-banner {
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         border-radius: 18px;
-        padding: 20px 16px;
+        padding: 18px 16px;
         color: white;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 20px;
+        gap: 14px;
+        margin-bottom: 22px;
         border: 1px solid #334155;
     }
-
     .pos-preview-pill {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         background: linear-gradient(135deg, #10b981 0%, #059669 100%);
         color: white;
         padding: 3px 10px;
-        border-radius: 12px;
+        border-radius: 99px;
         font-size: 10px;
         font-weight: 800;
         margin-bottom: 6px;
     }
 
-    /* GRID FITUR UNGGULAN */
-    .features-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 14px;
-        margin-bottom: 24px;
-    }
-
-    @media (min-width: 600px) {
-        .features-grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    .feature-card {
-        background: #ffffff;
-        border: 1.5px solid #edf2f7;
-        border-radius: 18px;
-        padding: 16px;
-        transition: all 0.25s ease;
-        display: flex;
-        gap: 14px;
-        align-items: flex-start;
-    }
-
-    .feature-card:hover {
-        border-color: #99f6e4;
-        box-shadow: 0 8px 20px rgba(0, 135, 121, 0.08);
-        transform: translateY(-2px);
-    }
-
-    .feature-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 19px;
-        flex-shrink: 0;
-    }
-
-    .feature-title {
-        font-size: 14px;
-        font-weight: 800;
+    /* SECTION TITLE */
+    .section-heading {
+        font-size: 15.5px;
+        font-weight: 900;
         color: #0f172a;
-        margin-bottom: 4px;
-    }
-
-    .feature-desc {
-        font-size: 12px;
-        color: #64748b;
-        line-height: 1.45;
-        margin: 0;
-    }
-
-    /* STEP WORKFLOW */
-    .workflow-box {
-        background: #f8fafc;
-        border: 1.5px dashed #cbd5e1;
-        border-radius: 20px;
-        padding: 20px 18px;
-        margin-bottom: 24px;
-    }
-
-    .workflow-header {
-        font-size: 14px;
-        font-weight: 800;
-        color: #1e293b;
         margin-bottom: 14px;
         display: flex;
         align-items: center;
         gap: 8px;
     }
 
+    /* FEATURES GRID */
+    .features-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-bottom: 24px;
+    }
+    @media (min-width: 600px) {
+        .features-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .feature-card {
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 15px;
+        transition: all 0.22s ease;
+        display: flex;
+        gap: 13px;
+        align-items: flex-start;
+    }
+    .feature-card:hover {
+        border-color: #6ee7b7;
+        box-shadow: 0 8px 20px rgba(0, 135, 121, 0.08);
+        transform: translateY(-2px);
+    }
+    .feature-icon-box {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+    .feature-title {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+    .feature-desc {
+        font-size: 11.8px;
+        color: #475569;
+        line-height: 1.5;
+        margin: 0;
+    }
+
+    /* WORKFLOW / MIGRASI KE APK */
+    .workflow-box {
+        background: #f0fdfa;
+        border: 1.5px solid #99f6e4;
+        border-radius: 20px;
+        padding: 18px 16px;
+        margin-bottom: 22px;
+    }
+    .workflow-header {
+        font-size: 14px;
+        font-weight: 900;
+        color: #065f46;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
     .workflow-steps {
         display: flex;
         flex-direction: column;
         gap: 12px;
     }
-
     .step-item {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
     }
-
     .step-num {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
         border-radius: 50%;
         background: #008779;
         color: white;
         font-size: 12px;
-        font-weight: 800;
+        font-weight: 900;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        margin-top: 1px;
     }
-
     .step-text {
         font-size: 12.5px;
-        color: #334155;
+        color: #1e293b;
+        line-height: 1.48;
         font-weight: 600;
     }
 
-    /* CTA BUTTONS */
+    /* CTA AREA */
     .cta-container {
         display: flex;
         flex-direction: column;
         gap: 10px;
     }
-
-    .btn-main-pos {
-        background: linear-gradient(135deg, #008779 0%, #005f55 100%);
+    .btn-download-apk {
+        background: linear-gradient(135deg, #059669 0%, #00796b 100%);
         color: white;
-        padding: 14px 20px;
+        padding: 15px 20px;
         border-radius: 16px;
-        font-size: 14px;
+        font-size: 14.5px;
+        font-weight: 900;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        text-decoration: none;
+        box-shadow: 0 8px 22px rgba(5, 150, 105, 0.34);
+        transition: all 0.2s ease;
+    }
+    .btn-download-apk:hover {
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 26px rgba(5, 150, 105, 0.42);
+    }
+    .btn-download-sub {
+        font-size: 11px;
+        font-weight: 700;
+        color: #d1fae5;
+    }
+    .cta-sub-row {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    @media (min-width: 480px) {
+        .cta-sub-row { grid-template-columns: 1fr 1fr; }
+    }
+    .btn-secondary-pos {
+        background: #f1f5f9;
+        color: #334155;
+        padding: 12px 16px;
+        border-radius: 14px;
+        font-size: 12.5px;
         font-weight: 800;
         text-align: center;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        text-decoration: none;
-        box-shadow: 0 6px 18px rgba(0, 135, 121, 0.3);
-        transition: all 0.2s ease;
-    }
-    .btn-main-pos:hover {
-        color: white;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(0, 135, 121, 0.4);
-    }
-
-    .btn-secondary-pos {
-        background: #f1f5f9;
-        color: #334155;
-        padding: 12px 20px;
-        border-radius: 16px;
-        font-size: 13px;
-        font-weight: 700;
-        text-align: center;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
+        gap: 7px;
         text-decoration: none;
         transition: all 0.2s ease;
     }
@@ -292,141 +406,210 @@
 
 {% block content %}
 <div class="pos-info-page">
-    <!-- TOP APP BAR / HERO -->
+    <!-- HERO HEADER -->
     <div class="pos-hero-header">
         <div class="pos-top-nav">
             <a href="/dashboard" class="pos-back-btn">
-                <i class="fas fa-arrow-left"></i> Dashboard
+                <i class="fas fa-arrow-left"></i> Kembali
             </a>
-            <div class="pos-badge-status">
-                <i class="fas fa-rocket"></i> Coming Soon
+            <div class="pos-badge-apk">
+                <i class="fab fa-android"></i> Eksklusif Aplikasi Android
             </div>
         </div>
 
-        <h1 class="pos-hero-title">{{ pos_settings.announcement_title }}</h1>
-        <p class="pos-hero-desc">{{ pos_settings.announcement_message }}</p>
+        <h1 class="pos-hero-title">
+            Instal Aplikasi APK IPAY &amp; Nikmati <span class="pos-hero-highlight">Sistem Kasir Toko Offline</span> Otomatis!
+        </h1>
+        <p class="pos-hero-desc">
+            Anda saat ini mengakses IPAY lewat <b>Browser / Versi Web (PWA)</b>. Sistem Kasir Toko POS Offline beserta cetak struk Bluetooth langsung telah tertanam <b>otomatis</b> di dalam aplikasi Android APK IPAY — <b>100% Gratis</b> tanpa biaya langganan bulanan!
+        </p>
+
+        <a href="/download/apk" class="pos-hero-cta">
+            <i class="fas fa-download"></i>
+            <span>Download APK IPAY {{ apk_info.tag_name if apk_info and apk_info.tag_name else 'Terbaru' }} ({{ apk_info.formatted_size if apk_info and apk_info.formatted_size else 'Gratis' }})</span>
+        </a>
     </div>
 
     <!-- MAIN CARD -->
     <div class="pos-main-card">
-        <!-- PREVIEW HIGHLIGHT BANNER -->
+        <!-- PERBANDINGAN WEB/PWA VS APK -->
+        <div class="section-heading">
+            <i class="fas fa-exchange-alt" style="color: #008779;"></i> Kenapa Sebaiknya Pindah dari Web/PWA ke APK Android?
+        </div>
+
+        <div class="compare-grid">
+            <div class="compare-box web-box">
+                <div class="compare-head" style="color: #64748b;">
+                    <span><i class="fas fa-globe"></i> Versi Web / PWA (Saat Ini)</span>
+                </div>
+                <ul class="compare-list">
+                    <li><i class="fas fa-check-circle" style="color: #10b981; margin-top: 2px;"></i> Transaksi PPOB (Pulsa, Data, PLN, Tagihan) berjalan normal.</li>
+                    <li><i class="fas fa-times-circle" style="color: #ef4444; margin-top: 2px;"></i> <b>Belum memiliki</b> Sistem Kasir Toko Offline POS.</li>
+                    <li><i class="fas fa-times-circle" style="color: #ef4444; margin-top: 2px;"></i> Tidak bisa cetak struk Bluetooth Thermal &amp; logo toko secara langsung.</li>
+                    <li><i class="fas fa-times-circle" style="color: #ef4444; margin-top: 2px;"></i> Harus selalu membuka tab browser dan bergantung penuh pada sinyal internet.</li>
+                </ul>
+            </div>
+
+            <div class="compare-box apk-box">
+                <div class="compare-head" style="color: #065f46;">
+                    <span><i class="fab fa-android" style="color: #059669;"></i> Aplikasi Android APK IPAY</span>
+                    <span class="compare-pill-rec">REKOMENDASI ⭐</span>
+                </div>
+                <ul class="compare-list">
+                    <li><i class="fas fa-check-circle" style="color: #059669; margin-top: 2px;"></i> <b>Seluruh fitur PPOB</b> lengkap + notifikasi transaksi real-time.</li>
+                    <li><i class="fas fa-check-circle" style="color: #059669; margin-top: 2px;"></i> <b>Otomatis Aktif Sistem Kasir Offline POS</b> begitu APK terinstal!</li>
+                    <li><i class="fas fa-check-circle" style="color: #059669; margin-top: 2px;"></i> <b>Cetak Bluetooth Thermal 58mm/80mm</b> + Logo Toko + Stiker Barcode + RawBT.</li>
+                    <li><i class="fas fa-check-circle" style="color: #059669; margin-top: 2px;"></i> Unduh Rekening Koran PDF, baca SOP, &amp; update aplikasi praktis di 1 APK.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- HIGHLIGHT BANNER -->
         <div class="pos-preview-banner">
             <div>
-                <span class="pos-preview-pill"><i class="fas fa-sparkles"></i> All-In-One POS Cloud</span>
-                <div style="font-size: 15px; font-weight: 800; margin-top: 2px;">
-                    1 Aplikasi untuk Kasir Ritel, Konter HP & PPOB
+                <span class="pos-preview-pill"><i class="fas fa-bolt"></i> 100% OFFLINE-FIRST &amp; GRATIS</span>
+                <div style="font-size: 15px; font-weight: 900; line-height: 1.35;">
+                    1 Aplikasi untuk Konter HP, Toko Ritel, Warung &amp; Loket PPOB
                 </div>
-                <div style="font-size: 11.5px; color: #94a3b8; margin-top: 4px;">
-                    Terintegrasi penuh dengan Saldo Akun iPay Anda. 100% Gratis bagi seluruh Agen & Reseller.
+                <div style="font-size: 11.8px; color: #cbd5e1; margin-top: 5px; line-height: 1.5;">
+                    Begitu aplikasi APK terpasang, ketuk <b>ikon Kasir di tengah bawah</b> — Mesin Kasir Offline lengkap terbuka seketika tanpa daftar ulang!
                 </div>
             </div>
-            <div style="font-size: 38px; color: #34d399; opacity: 0.9; flex-shrink: 0;">
+            <div style="font-size: 40px; color: #34d399; opacity: 0.95; flex-shrink: 0;">
                 <i class="fas fa-cash-register"></i>
             </div>
         </div>
 
-        <!-- 6 FITUR UNGGULAN -->
-        <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-star" style="color: #f59e0b;"></i> Fitur Unggulan yang Sedang Dipersiapkan:
+        <!-- 8 FITUR LENGKAP KASIR OFFLINE DI APK -->
+        <div class="section-heading">
+            <i class="fas fa-crown" style="color: #f59e0b;"></i> Fitur Lengkap Kasir Offline yang Otomatis Anda Dapatkan di APK:
         </div>
 
         <div class="features-grid">
-            <!-- 1. Kasir & Barcode -->
+            <!-- 1. Offline SQLite -->
+            <div class="feature-card">
+                <div class="feature-icon-box" style="background: #dcfce7; color: #15803d;">
+                    <i class="fas fa-database"></i>
+                </div>
+                <div>
+                    <div class="feature-title">100% Offline Tanpa Kuota (SQLite Lokal)</div>
+                    <p class="feature-desc">Data barang, transaksi, pelanggan, dan piutang tersimpan langsung di memori HP. Mati internet atau sinyal lemah pun kasir tetap ngebut melayani pembeli.</p>
+                </div>
+            </div>
+
+            <!-- 2. Scanner Barcode, Hold Cart & Harga Dinamis -->
             <div class="feature-card">
                 <div class="feature-icon-box" style="background: #e0f2fe; color: #0284c7;">
                     <i class="fas fa-barcode"></i>
                 </div>
                 <div>
-                    <div class="feature-title">Kasir Ritel & Barcode Scanner</div>
-                    <p class="feature-desc">Input barang kilat dengan kamera HP / scanner USB, cetak nota struk kasir 58mm & 80mm Bluetooth Thermal.</p>
+                    <div class="feature-title">Scanner Kamera, Hold Cart &amp; Harga Dinamis</div>
+                    <p class="feature-desc">Scan barcode produk lewat kamera HP, tahan antrean (<i>Hold Cart</i>), dan ubah harga diskon/grosir langsung di keranjang lengkap dengan alarm peringatan harga modal.</p>
                 </div>
             </div>
 
-            <!-- 2. Konter HP & IMEI -->
+            <!-- 3. Bluetooth Thermal & Label Barcode -->
             <div class="feature-card">
-                <div class="feature-icon-box" style="background: #fef3c7; color: #d97706;">
-                    <i class="fas fa-mobile-alt"></i>
+                <div class="feature-icon-box" style="background: #f3e8ff; color: #7e22ce;">
+                    <i class="fas fa-print"></i>
                 </div>
                 <div>
-                    <div class="feature-title">Spesial Konter HP & Servis</div>
-                    <p class="feature-desc">Pelacakan IMEI smartphone baru/bekas, tanda terima nota servis HP dengan status pengerjaan & garansi.</p>
+                    <div class="feature-title">Printer Thermal 58/80mm + Stiker Barcode</div>
+                    <p class="feature-desc">Cetak struk Bluetooth langsung lengkap dengan <b>logo toko hitam-putih</b>, mode hemat kertas, RawBT/PDF, serta <b>cetak label barcode &amp; QR produk</b>.</p>
                 </div>
             </div>
 
-            <!-- 3. Integrasi Saldo iPay -->
+            <!-- 4. Buka/Tutup Shift, Petty Cash & Nama Kasir -->
             <div class="feature-card">
-                <div class="feature-icon-box" style="background: #dcfce7; color: #16a34a;">
-                    <i class="fas fa-bolt"></i>
+                <div class="feature-icon-box" style="background: #fef3c7; color: #b45309;">
+                    <i class="fas fa-user-shield"></i>
                 </div>
                 <div>
-                    <div class="feature-title">Auto-Potong Saldo iPay</div>
-                    <p class="feature-desc">Transaksi pulsa, kuota, token PLN & tagihan kasir langsung memotong saldo iPay tanpa perlu modal terpisah.</p>
+                    <div class="feature-title">Buka/Tutup Kasir (Shift) &amp; Petty Cash</div>
+                    <p class="feature-desc">Catat nama kasir di struk &amp; laporan, modal awal laci, kas masuk/keluar operasional (<i>petty cash</i>), serta hitung otomatis selisih uang fisik laci (PAS/LEBIH/KURANG).</p>
                 </div>
             </div>
 
-            <!-- 4. Manajemen Stok -->
-            <div class="feature-card">
-                <div class="feature-icon-box" style="background: #ede9fe; color: #7c3aed;">
-                    <i class="fas fa-boxes"></i>
-                </div>
-                <div>
-                    <div class="feature-title">Stok & Inventaris Otomatis</div>
-                    <p class="feature-desc">Pengingat stok habis/menipis, riwayat mutasi masuk/keluar barang dagangan, dan kalkulasi HPP otomatis.</p>
-                </div>
-            </div>
-
-            <!-- 5. Kasbon & Piutang -->
+            <!-- 5. Pelanggan, Kasbon & Cicilan WhatsApp -->
             <div class="feature-card">
                 <div class="feature-icon-box" style="background: #fee2e2; color: #dc2626;">
                     <i class="fas fa-book-open"></i>
                 </div>
                 <div>
-                    <div class="feature-title">Buku Kasbon & Piutang</div>
-                    <p class="feature-desc">Catat hutang belanja pelanggan, setting limit kredit, dan kirim rincian tagihan via WhatsApp dalam 1 klik.</p>
+                    <div class="feature-title">Buku Kasbon, Cicilan &amp; Nota WhatsApp</div>
+                    <p class="feature-desc">Kelola data pelanggan &amp; hutang piutang, catat <b>cicilan bertahap</b> dengan riwayat jam &amp; nama kasir penerima, lalu kirim nota belanja/laporan shift ke WhatsApp!</p>
                 </div>
             </div>
 
-            <!-- 6. Multi Device & Gratis -->
+            <!-- 6. Import/Export Excel, Auto-Kode & Foto Produk -->
             <div class="feature-card">
-                <div class="feature-icon-box" style="background: #ccfbf1; color: #0d9488;">
-                    <i class="fas fa-laptop-house"></i>
+                <div class="feature-icon-box" style="background: #ccfbf1; color: #0f766e;">
+                    <i class="fas fa-file-excel"></i>
                 </div>
                 <div>
-                    <div class="feature-title">Cloud & Multi-Device Bebas Biaya</div>
-                    <p class="feature-desc">Bisa dibuka dari HP, tablet, laptop, atau PC kasir Anda secara bersamaan. Tanpa biaya langganan bulanan!</p>
+                    <div class="feature-title">Import/Export Excel &amp; Foto Auto-Kompres</div>
+                    <p class="feature-desc">Input ribuan barang sekaligus lewat template <b>Excel (.xlsx)</b>, buat kode produk otomatis dari nama barang, dan simpan foto produk offline hemat memori.</p>
+                </div>
+            </div>
+
+            <!-- 7. Konsinyasi / Barang Titipan -->
+            <div class="feature-card">
+                <div class="feature-icon-box" style="background: #e0e7ff; color: #4338ca;">
+                    <i class="fas fa-handshake"></i>
+                </div>
+                <div>
+                    <div class="feature-title">Sistem Konsinyasi &amp; Bagi Hasil</div>
+                    <p class="feature-desc">Pisahkan barang titipan (konsinyasi) beserta nama penitip, hitung rekap bagi hasil penjualan otomatis, dan cetak struk penyelesaian setoran ke penitip.</p>
+                </div>
+            </div>
+
+            <!-- 8. Retur Barang, Filter Nota & Backup Restore -->
+            <div class="feature-card">
+                <div class="feature-icon-box" style="background: #fce7f3; color: #be185d;">
+                    <i class="fas fa-cloud-download-alt"></i>
+                </div>
+                <div>
+                    <div class="feature-title">Retur Nota, Filter Tanggal &amp; Backup DB</div>
+                    <p class="feature-desc">Dukung retur/pengembalian barang dengan struk khusus, filter riwayat per tanggal/nomor nota, dan fitur <b>Backup &amp; Restore Database</b> aman saat ganti HP.</p>
                 </div>
             </div>
         </div>
 
-        <!-- CARA KERJA (WORKFLOW) -->
+        <!-- 3 LANGKAH MUDAH BERALIH KE APK -->
         <div class="workflow-box">
             <div class="workflow-header">
-                <i class="fas fa-magic" style="color: #008779;"></i> Bagaimana Cara Menggunakannya Nanti?
+                <i class="fas fa-rocket"></i> Cara Cepat Beralih dari Web/PWA ke Aplikasi Android (Cukup 1 Menit):
             </div>
             <div class="workflow-steps">
                 <div class="step-item">
                     <div class="step-num">1</div>
-                    <div class="step-text">Klik tombol <b>"Buka Kasir Web POS"</b> di Dashboard akun iPay Anda.</div>
+                    <div class="step-text">Ketuk tombol <b>"Download &amp; Instal APK IPAY"</b> di bawah ini untuk mengunduh file installer resmi langsung dari server <b>ipay.my.id</b>.</div>
                 </div>
                 <div class="step-item">
                     <div class="step-num">2</div>
-                    <div class="step-text">Sistem SSO kami langsung menghubungkan toko & saldo deposit Anda otomatis tanpa login ulang.</div>
+                    <div class="step-text">Buka file <b>IPAY.apk</b> yang selesai diunduh, izinkan instalasi, lalu masuk dengan akun iPay Anda (saldo &amp; data PPOB Anda otomatis sinkron).</div>
                 </div>
                 <div class="step-item">
                     <div class="step-num">3</div>
-                    <div class="step-text">Aplikasi kasir terbuka seketika dan langsung siap digunakan melayani pembeli!</div>
+                    <div class="step-text">Ketuk <b>ikon Kasir di tengah bilah menu bawah</b> — Sistem Kasir Toko Offline langsung terbuka otomatis dan siap dipakai gratis selamanya!</div>
                 </div>
             </div>
         </div>
 
-        <!-- ACTION BUTTONS -->
+        <!-- CTA BUTTONS -->
         <div class="cta-container">
-            <a href="https://wa.me/{{ store.wa_cs or '6281775700114' }}?text=Halo%20Admin%20iPay,%20saya%20tertarik%20dengan%20fitur%20Aplikasi%20Kasir%20Web%20POS%20dan%20ingin%20bergabung%20uji%20coba%20Early%20Access." target="_blank" class="btn-main-pos">
-                <i class="fab fa-whatsapp" style="font-size: 18px;"></i> Hubungi CS / Daftar Early Access
+            <a href="/download/apk" class="btn-download-apk">
+                <span><i class="fab fa-android"></i> Download &amp; Instal APK IPAY ({{ apk_info.tag_name if apk_info and apk_info.tag_name else 'Terbaru' }})</span>
+                <span class="btn-download-sub">Ukuran {{ apk_info.formatted_size if apk_info and apk_info.formatted_size else 'Ringan' }} • Gratis Kasir Offline + PPOB • Aman &amp; Resmi dari ipay.my.id</span>
             </a>
-            <a href="/dashboard" class="btn-secondary-pos">
-                <i class="fas fa-home"></i> Kembali ke Dashboard
-            </a>
+            <div class="cta-sub-row">
+                <a href="https://wa.me/{{ store.wa_cs if store and store.wa_cs else '6281775700114' }}?text=Halo%20Admin%20iPay,%20saya%20mau%20tanya%20panduan%20instal%20APK%20IPAY%20untuk%20pakai%20Kasir%20Offline." target="_blank" class="btn-secondary-pos">
+                    <i class="fab fa-whatsapp" style="color: #16a34a; font-size: 16px;"></i> Tanya Admin / Bantuan
+                </a>
+                <a href="/dashboard" class="btn-secondary-pos">
+                    <i class="fas fa-home"></i> Kembali ke Dashboard Web
+                </a>
+            </div>
         </div>
     </div>
 </div>

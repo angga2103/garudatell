@@ -3831,15 +3831,18 @@ def pwa_offline():
 @user_bp.route('/pos/info')
 def pos_announcement():
     """
-    Menampilkan halaman pengumuman dan showcase elegan fitur Kasir Web POS
-    ketika fitur dalam tahap pengembangan atau sebagai pratinjau edukasi.
+    Menampilkan halaman informasi & showcase lengkap Kasir Offline Native
+    yang tersedia eksklusif saat pengguna menginstal Aplikasi Android APK iPay.
     """
     from app.services.setting_service import get_pos_settings
+    from app.services.apk_sync_service import get_current_cached_version
     pos_settings = get_pos_settings()
+    apk_info = get_current_cached_version()
     return render_template(
         'user/pos_announcement.html',
         pos_settings=pos_settings,
-        page_title=pos_settings.get('announcement_title', 'Aplikasi Kasir Web POS')
+        apk_info=apk_info,
+        page_title='Kasir Toko Offline + PPOB - Aplikasi Android IPAY'
     )
 
 
