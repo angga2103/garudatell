@@ -83,11 +83,8 @@ def run_reconciliation(provider_filter='TELKOMSEL', seller_filter=None, dry_run=
             if sku:
                 digi_map[sku.strip().upper()] = it
 
-        # 3. Query produk lokal yang sedang berstatus CUTOFF (is_active=False dan is_admin_disabled=False)
-        q = Product.query.filter(
-            Product.is_active == False,
-            db.or_(Product.is_admin_disabled == False, Product.is_admin_disabled == None)
-        )
+        # 3. Query produk lokal yang sedang berstatus CUTOFF (is_active=False)
+        q = Product.query.filter(Product.is_active == False)
 
         if provider_filter and provider_filter.upper() != 'ALL':
             q = q.filter(Product.brand.ilike(f"%{provider_filter}%"))

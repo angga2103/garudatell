@@ -96,7 +96,7 @@ def auto_handle_product_disruption(sku_code, rc, message=None, source='TRANSACTI
     if rc_str in ['55', '62']:
         try:
             prod = Product.query.filter_by(sku_code=sku_code).first()
-            if prod and prod.is_active and not getattr(prod, 'is_admin_disabled', False):
+            if prod and prod.is_active:
                 old_stat = getattr(prod, 'availability_status', 'ACTIVE')
                 prod.is_active = False
                 prod.last_sync_status = 'CUTOFF_SELLER' if rc_str == '62' else 'CUTOFF_PROVIDER'
@@ -373,33 +373,20 @@ def sync_products(force=False, notify_admin_bot=True, include_pasca=False):
                 product.last_sync_status = prod_upstream_status
                 product.last_sync_at = sync_time
 
-                # 1. Jika produk digembok manual oleh Admin (is_admin_disabled == True):
-                #    Pertahankan status NONAKTIF agar tidak teraktifkan oleh auto-sync.
-                # 2. Jika produk TIDAK digembok (is_admin_disabled == False):
-                #    - AUTO-RECOVERY: Jika upstream kembali normal, otomatis pulihkan is_active = True!
-                #    - AUTO-CUTOFF: Jika upstream cut-off/gangguan, nonaktifkan is_active = False!
-                if bool(getattr(product, 'is_admin_disabled', False)):
-                    if product.is_active:
-                        old_s = getattr(product, 'availability_status', 'ACTIVE')
-                        product.is_active = False
-                        product.status_reason = "Admin Lock: Dikunci manual oleh Admin"
-                        from app.models.product import record_product_status_change
-                        record_product_status_change(sku, old_s, 'LOCKED', 'DIGIFLAZZ_SYNC', product.status_reason, changed_by='cron_sync')
-                        update_count += 1
-                else:
-                    new_active = bool(product_active)
-                    if product.is_active != new_active:
-                        old_s = getattr(product, 'availability_status', 'CUTOFF' if not product.is_active else 'ACTIVE')
-                        new_s = 'ACTIVE' if new_active else 'CUTOFF'
-                        product.is_active = new_active
-                        if new_active:
-                            product.status_reason = "Auto-Recovery: Provider Digiflazz kembali normal"
-                        else:
-                            product.status_reason = f"Provider Outage: Digiflazz {prod_upstream_status}"
-                        
-                        from app.models.product import record_product_status_change
-                        record_product_status_change(sku, old_s, new_s, 'DIGIFLAZZ_SYNC', product.status_reason, changed_by='cron_sync')
-                        update_count += 1
+                # Sinkronkan status aktif / gangguan secara real-time (murni 1:1 mengikuti server upstream Digiflazz):
+                new_active = bool(product_active)
+                if product.is_active != new_active:
+                    old_s = getattr(product, 'availability_status', 'ACTIVE' if product.is_active else 'CUTOFF')
+                    new_s = 'ACTIVE' if new_active else 'CUTOFF'
+                    product.is_active = new_active
+                    if new_active:
+                        product.status_reason = "Auto-Recovery: Provider Digiflazz kembali normal"
+                    else:
+                        product.status_reason = f"Provider Outage: Digiflazz {prod_upstream_status}"
+                    
+                    from app.models.product import record_product_status_change
+                    record_product_status_change(sku, old_s, new_s, 'DIGIFLAZZ_SYNC', product.status_reason, changed_by='cron_sync')
+                    update_count += 1
 
                 # Sinkronkan nama seller Digiflazz secara otomatis
                 if seller_val and getattr(product, 'seller_name', None) != seller_val:

@@ -39,18 +39,16 @@ class Product(db.Model):
     @property
     def provider_status(self):
         """Status produk murni dari upstream Digiflazz (NORMAL, CUTOFF_SELLER, CUTOFF_BUYER, OMITTED)."""
-        return self.last_sync_status or ('NORMAL' if self.is_active or self.is_admin_disabled else 'CUTOFF')
+        return self.last_sync_status or ('NORMAL' if self.is_active else 'CUTOFF')
 
     @property
     def admin_status(self):
-        """Status kontrol gembok manual admin (LOCKED / UNLOCKED)."""
-        return 'LOCKED' if bool(self.is_admin_disabled) else 'UNLOCKED'
+        """Status kontrol manual admin (deprecating gembok, selalu NORMAL)."""
+        return 'NORMAL'
 
     @property
     def availability_status(self):
-        """Status akhir efektif untuk ditampilkan ke pengguna & penjualan (ACTIVE, LOCKED, CUTOFF)."""
-        if bool(self.is_admin_disabled):
-            return 'LOCKED'
+        """Status akhir efektif untuk ditampilkan ke pengguna & penjualan (ACTIVE, CUTOFF)."""
         return 'ACTIVE' if bool(self.is_active) else 'CUTOFF'
 
 

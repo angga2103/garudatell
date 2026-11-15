@@ -460,11 +460,9 @@ def produk():
 
     query = Product.query
     if status_filter == 'active':
-        query = query.filter(Product.is_active == True, db.or_(Product.is_admin_disabled == False, Product.is_admin_disabled == None))
+        query = query.filter(Product.is_active == True)
     elif status_filter == 'cutoff':
-        query = query.filter(Product.is_active == False, db.or_(Product.is_admin_disabled == False, Product.is_admin_disabled == None))
-    elif status_filter == 'locked':
-        query = query.filter(Product.is_admin_disabled == True)
+        query = query.filter(Product.is_active == False)
     if search_q:
         search_pattern = f"%{search_q}%"
         query = query.filter(

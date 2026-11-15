@@ -300,41 +300,20 @@ def get_failed_products_analytics(period='30d', filter_mode='all', search_q='', 
 
 
 def toggle_product_admin_lock(sku_code, target_locked=None):
-    """
-    Mengubah gembok status admin untuk SKU tertentu:
-    - Jika target_locked True: is_admin_disabled = True, is_active = False (Digembok & disembunyikan).
-    - Jika target_locked False: is_admin_disabled = False, is_active = True (Gembok dibuka).
-    - Jika None: toggle kebalikan dari status saat ini.
-    """
+    """Fitur gembok admin telah ditiadakan agar status produk murni 1:1 mengikuti Digiflazz."""
     prod = Product.query.filter_by(sku_code=sku_code.strip()).first()
     if not prod:
         return False, f"Produk dengan SKU {sku_code} tidak ditemukan.", None
-
-    if target_locked is None:
-        target_locked = not bool(getattr(prod, 'is_admin_disabled', False))
-
-    prod.is_admin_disabled = target_locked
-    if target_locked:
-        prod.is_active = False
-    else:
-        prod.is_active = True
-
+    prod.is_admin_disabled = False
     db.session.commit()
-    try:
-        cache.clear()
-    except Exception:
-        pass
-
-    state_str = "🔒 DIGEMBOK (Nonaktif)" if target_locked else "🟢 TERBUKA (Aktif Normal)"
-    return True, f"Produk {prod.name} ({prod.sku_code}) berhasil diubah menjadi: {state_str}.", prod
+    return True, f"Fitur gembok admin telah ditiadakan. Status produk {prod.name} murni mengikuti provider Digiflazz.", prod
 
 
 def unlock_all_admin_products():
     """Membuka seluruh produk yang saat ini digembok oleh admin."""
     count = Product.query.filter_by(is_admin_disabled=True).count()
     Product.query.filter_by(is_admin_disabled=True).update({
-        'is_admin_disabled': False,
-        'is_active': True
+        'is_admin_disabled': False
     })
     db.session.commit()
     try:

@@ -10,7 +10,7 @@ Menutupi skenario:
 4. Pesan transaksi mengandung kata "cut off" tetapi status produk tetap aman.
 5. Produk normal di upstream berhasil dipulihkan (Auto-Recovery).
 6. Produk cutoff di upstream tetap nonaktif sementara.
-7. Produk yang dinonaktifkan admin (is_admin_disabled=True) TIDAK aktif kembali.
+7. Sinkronisasi murni 1:1 merefleksikan status resmi upstream Digiflazz (True Mirror Sync).
 8. API timeout tidak mengubah status katalog.
 9. API mengembalikan JSON kosong tidak mengubah status katalog.
 10. API mengembalikan error/RC 83 tidak mengubah status katalog.
@@ -223,27 +223,27 @@ class TestCutoffFixSuite(unittest.TestCase):
         self.assertEqual(checked.last_sync_status, 'CUTOFF_SELLER')
 
     # -------------------------------------------------------------------------
-    # SKENARIO 7: Produk yang Digembok Admin (is_admin_disabled=True) TIDAK Aktif Kembali
+    # SKENARIO 7: Auto-Sync Murni 1:1 Mengikuti Upstream Digiflazz (True Mirror Sync)
     # -------------------------------------------------------------------------
     @patch('app.services.digiflazz.get_price_list')
-    def test_07_admin_locked_product_not_reactivated_by_sync(self, mock_pl):
+    def test_07_pure_mirror_sync_follows_digiflazz_upstream(self, mock_pl):
+        # Produk yang tadinya tidak aktif
         prod = Product(
-            sku_code='TSEL_ADMIN_LOCKED',
-            name='Tsel Locked by Admin',
+            sku_code='TSEL_PURE_SYNC',
+            name='Tsel Pure Sync Mirror',
             category='Data',
             brand='TELKOMSEL',
             base_price=5000.0,
             sell_price=6000.0,
-            is_active=False,
-            is_admin_disabled=True  # Gembok manual admin!
+            is_active=False
         )
         db.session.add(prod)
         db.session.commit()
 
-        # Upstream normal
+        # Upstream Digiflazz menyatakan produk NORMAL
         mock_pl.return_value = (True, [{
-            'buyer_sku_code': 'TSEL_ADMIN_LOCKED',
-            'product_name': 'Tsel Locked by Admin',
+            'buyer_sku_code': 'TSEL_PURE_SYNC',
+            'product_name': 'Tsel Pure Sync Mirror',
             'category': 'Data',
             'brand': 'TELKOMSEL',
             'price': 5000.0,
@@ -254,9 +254,10 @@ class TestCutoffFixSuite(unittest.TestCase):
         ok, msg = sync_products(force=True, notify_admin_bot=False)
         self.assertTrue(ok)
 
-        checked = Product.query.filter_by(sku_code='TSEL_ADMIN_LOCKED').first()
-        self.assertFalse(checked.is_active, "GAGAL: Gembok admin dijebol oleh auto-sync!")
-        self.assertTrue(checked.is_admin_disabled, "Flag is_admin_disabled harus tetap True")
+        checked = Product.query.filter_by(sku_code='TSEL_PURE_SYNC').first()
+        self.assertTrue(checked.is_active, "GAGAL: Produk harus aktif murni mengikuti upstream Digiflazz!")
+        self.assertEqual(checked.availability_status, 'ACTIVE')
+        self.assertEqual(checked.last_sync_status, 'NORMAL')
 
     # -------------------------------------------------------------------------
     # SKENARIO 8: API Timeout Tidak Mengubah Status

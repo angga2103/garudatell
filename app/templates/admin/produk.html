@@ -66,7 +66,6 @@
                 <option value="">Semua Status</option>
                 <option value="active" {% if status_filter == 'active' %}selected{% endif %}>🟢 Normal: Aktif</option>
                 <option value="cutoff" {% if status_filter == 'cutoff' %}selected{% endif %}>🔴 Cut-Off Provider</option>
-                <option value="locked" {% if status_filter == 'locked' %}selected{% endif %}>🔒 Digembok Admin</option>
             </select>
         </div>
 
@@ -94,7 +93,6 @@
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <span class="badge-status-chip chip-success"><i class="fas fa-check"></i> Normal: Aktif</span>
         <span class="badge-status-chip chip-failed"><i class="fas fa-times"></i> Cut-Off Provider</span>
-        <span class="badge-status-chip" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;"><i class="fas fa-lock"></i> Digembok Admin</span>
     </div>
 </div>
 
@@ -161,32 +159,18 @@
                     </div>
                 </td>
                 <td>
-                    {% if p.is_admin_disabled %}
-                    <span class="badge-status-chip" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;" title="Digembok oleh Admin (Disembunyikan dari Web & Aplikasi)">
-                        <i class="fas fa-lock"></i> DIGEMBOK
-                    </span>
-                    {% elif p.is_active %}
-                    <span class="badge-status-chip chip-success" title="Normal & Aktif di Website">
+                    {% if p.is_active %}
+                    <span class="badge-status-chip chip-success" title="Normal & Aktif di Website (Sinkron Digiflazz)">
                         <i class="fas fa-check"></i> NORMAL
                     </span>
                     {% else %}
-                    <span class="badge-status-chip chip-failed" title="Cut-off atau Gangguan dari Provider">
+                    <span class="badge-status-chip chip-failed" title="Cut-off atau Gangguan dari Provider Digiflazz">
                         <i class="fas fa-times"></i> CUT-OFF
                     </span>
                     {% endif %}
                 </td>
                 <td style="text-align: right;">
                     <div style="display: inline-flex; align-items: center; gap: 6px;">
-                        <!-- Tombol Gembok / Buka Gembok Admin -->
-                        <button type="button" 
-                                onclick="toggleLockKatalog('{{ p.sku_code }}')" 
-                                id="btn-lock-kat-{{ p.sku_code }}"
-                                class="btn-edit-prod" 
-                                style="background: {{ '#ede9fe; color: #6d28d9;' if p.is_admin_disabled else '#fef2f2; color: #dc2626;' }}"
-                                title="{{ 'Buka Gembok Admin (Aktifkan Kembali)' if p.is_admin_disabled else 'Gembok Produk (Matikan Manual)' }}">
-                            <i class="fas {{ 'fa-lock-open' if p.is_admin_disabled else 'fa-lock' }}"></i>
-                        </button>
-
                         <button type="button" 
                                 data-id="{{ p.id }}" 
                                 data-sku="{{ p.sku_code }}"
@@ -360,35 +344,8 @@
         openModal('modalEditProduct');
     }
 
-    function closeEditProductModal() {
+        function closeEditProductModal() {
         closeModal('modalEditProduct');
-    }
-
-    async function toggleLockKatalog(sku) {
-        const btn = document.getElementById('btn-lock-kat-' + sku);
-        if (!btn) return;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        try {
-            const formData = new FormData();
-            formData.append('sku_code', sku);
-            formData.append('csrf_token', '{{ csrf_token() }}');
-            const res = await fetch('{{ url_for("admin.failed_products_toggle_lock") }}', {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: formData
-            });
-            const d = await res.json();
-            if (d.success) {
-                window.location.reload();
-            } else {
-                alert(d.message || 'Gagal mengubah status gembok');
-                btn.disabled = false;
-            }
-        } catch (e) {
-            alert('Terjadi kesalahan koneksi');
-            btn.disabled = false;
-        }
     }
 </script>
 {% endblock %}

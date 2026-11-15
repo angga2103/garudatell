@@ -213,6 +213,17 @@ def run_migration():
     except Exception as e:
         print(f"  [!] Peringatan saat seeding pascabayar: {e}")
 
+    # 9.5. Netralkan seluruh gembok admin usang agar auto-sync murni 1:1 mengikuti Digiflazz
+    try:
+        conn_ntr = sqlite3.connect(db_path)
+        cur_ntr = conn_ntr.cursor()
+        cur_ntr.execute("UPDATE product SET is_admin_disabled = 0 WHERE is_admin_disabled = 1 OR is_admin_disabled IS NULL;")
+        conn_ntr.commit()
+        conn_ntr.close()
+        print("  [+] Seluruh gembok admin berhasil dinetralkan (is_admin_disabled = 0).")
+    except Exception as e_ntr:
+        print(f"  [!] Catatan netralisasi gembok: {e_ntr}")
+
     # 10. Auto-Recovery & Rekonsiliasi Otomatis False Cutoff (Telkomsel & Dicky Flash)
     try:
         from tools.reconcile_cutoff_products import run_reconciliation
