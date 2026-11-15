@@ -369,6 +369,8 @@ def lihat_kategori(nama_kategori):
         db_products = q_pulsa.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             if brand_clean == 'BY.U': brand_clean = 'BYU'
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
@@ -385,6 +387,8 @@ def lihat_kategori(nama_kategori):
         db_products = q_data.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             if brand_clean == 'BY.U': brand_clean = 'BYU'
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
@@ -414,6 +418,8 @@ def lihat_kategori(nama_kategori):
         produk_final = []
         brand_set = set()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             b_clean = (prod.brand or '').replace('VIP-', '').strip()
             if not b_clean:
                 b_clean = 'VOUCHER'
@@ -512,6 +518,8 @@ def lihat_kategori(nama_kategori):
         
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
             
@@ -551,6 +559,8 @@ def lihat_kategori(nama_kategori):
 
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             name_upper = (prod.name or '').upper()
             brand_upper = (prod.brand or '').replace('VIP-', '').strip().upper()
             
@@ -591,6 +601,8 @@ def lihat_kategori(nama_kategori):
         ).order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             is_pasca = 'PASCA' in (prod.name or '').upper() or 'NONTAGLIS' in (prod.name or '').upper() or 'PASCA' in brand_clean
             kategori_tag = 'PASCABAYAR' if is_pasca else 'PRABAYAR'
@@ -609,6 +621,8 @@ def lihat_kategori(nama_kategori):
         db_products = q_telp.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
         return render_template('user/telpsms.html', products=produk_final, title='TELP & SMS')
@@ -623,6 +637,8 @@ def lihat_kategori(nama_kategori):
         db_products = Product.query.filter(kondisi_masaaktif).order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         produk_final = []
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
         return render_template('user/masaaktif.html', products=produk_final, title='MASA AKTIF')
@@ -3738,6 +3754,8 @@ def api_get_products_by_category(nama_kategori):
             q_pulsa = q_pulsa.filter(~Product.brand.ilike('VIP-%'), ~Product.name.ilike('%[VIP]%'))
         db_products = q_pulsa.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             if brand_clean == 'BY.U': brand_clean = 'BYU'
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
@@ -3750,6 +3768,8 @@ def api_get_products_by_category(nama_kategori):
             q_data = q_data.filter(~Product.brand.ilike('VIP-%'), ~Product.name.ilike('%[VIP]%'))
         db_products = q_data.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             if brand_clean == 'BY.U': brand_clean = 'BYU'
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
@@ -3762,6 +3782,8 @@ def api_get_products_by_category(nama_kategori):
             q_pln = q_pln.filter(~Product.brand.ilike('VIP-%'), ~Product.name.ilike('%[VIP]%'))
         db_products = q_pln.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             is_pasca = 'PASCA' in (prod.name or '').upper() or 'NONTAGLIS' in (prod.name or '').upper() or 'PASCA' in brand_clean
             kategori_tag = 'PASCABAYAR' if is_pasca else 'PRABAYAR'
@@ -3774,6 +3796,8 @@ def api_get_products_by_category(nama_kategori):
             q_emoney = q_emoney.filter(~Product.brand.ilike('VIP-%'), ~Product.name.ilike('%[VIP]%'))
         db_products = q_emoney.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
 
@@ -3784,6 +3808,8 @@ def api_get_products_by_category(nama_kategori):
             q_gen = q_gen.filter(~Product.brand.ilike('VIP-%'), ~Product.name.ilike('%[VIP]%'))
         db_products = q_gen.order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
         for prod in db_products:
+            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+                continue
             brand_clean = (prod.brand or '').replace('VIP-', '').strip().upper()
             produk_final.append(format_product_dict(prod, current_user, provider_tag=brand_clean))
 

@@ -314,7 +314,7 @@ class TestCutoffFixSuite(unittest.TestCase):
     # SKENARIO 11: Produk Tidak Ditemukan dalam Katalog Tidak Langsung Dinonaktifkan
     # -------------------------------------------------------------------------
     @patch('app.services.digiflazz.get_price_list')
-    def test_11_omitted_sku_is_not_immediately_deactivated(self, mock_pl):
+    def test_11_omitted_sku_is_properly_soft_disabled(self, mock_pl):
         prod = Product(sku_code='TSEL_OMITTED', name='Tsel Omitted', category='Data', brand='TELKOMSEL', base_price=5000.0, sell_price=6000.0, is_active=True)
         db.session.add(prod)
         db.session.commit()
@@ -334,8 +334,8 @@ class TestCutoffFixSuite(unittest.TestCase):
         self.assertTrue(ok)
 
         checked = Product.query.filter_by(sku_code='TSEL_OMITTED').first()
-        # Status is_active tetap dipertahankan, ditandai OMITTED
-        self.assertTrue(checked.is_active, "Produk yang tidak masuk respon tidak boleh langsung dimatikan")
+        # Produk yang dihapus dari Digiflazz harus dinonaktifkan (soft-disable) & bertanda OMITTED
+        self.assertFalse(checked.is_active, "Produk yang tidak masuk respon Digiflazz harus dinonaktifkan")
         self.assertEqual(checked.last_sync_status, 'OMITTED')
 
     # -------------------------------------------------------------------------

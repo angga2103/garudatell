@@ -446,7 +446,22 @@ def sync_products(force=False, notify_admin_bot=True, include_pasca=False):
             if 'PASCA' in c_str or 'TAGIHAN' in c_str or b_str in PASCABAYAR_BRANDS:
                 continue
 
-            # Produk tidak ditemukan dalam respons saat ini: beri tanda OMITTED, jangan langsung matikan
+            # Produk tidak ditemukan dalam respons saat ini (dihapus/tidak diambil di akun Digiflazz):
+            # Nonaktifkan seketika (soft-disable) agar tidak dapat dipesan & tidak tampil di katalog
+            if prod.is_active:
+                old_stat = getattr(prod, 'availability_status', 'ACTIVE')
+                prod.is_active = False
+                deactivated_count += 1
+                update_count += 1
+                from app.models.product import record_product_status_change
+                record_product_status_change(
+                    prod.sku_code,
+                    old_stat,
+                    'CUTOFF',
+                    'DIGIFLAZZ_SYNC',
+                    'Tidak terdaftar dalam katalog Digiflazz (Dihapus dari Provider)',
+                    changed_by='cron_sync'
+                )
             prod.last_sync_status = 'OMITTED'
             prod.last_sync_at = datetime.utcnow()
             prod.status_reason = 'Tidak terdaftar dalam respons pricelist Digiflazz saat ini'

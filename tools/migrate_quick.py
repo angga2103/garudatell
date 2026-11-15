@@ -217,7 +217,8 @@ def run_migration():
     try:
         conn_ntr = sqlite3.connect(db_path)
         cur_ntr = conn_ntr.cursor()
-        cur_ntr.execute("UPDATE product SET is_admin_disabled = 0 WHERE is_admin_disabled = 1 OR is_admin_disabled IS NULL;")
+        cur_ntr.execute("UPDATE product SET is_admin_disabled = 0 WHERE is_admin_disabled = 1 OR is_admin_disabled IS NULL;")
+        cur_ntr.execute("UPDATE product SET is_active = 0 WHERE last_sync_status = 'OMITTED';")
         conn_ntr.commit()
         conn_ntr.close()
         print("  [+] Seluruh gembok admin berhasil dinetralkan (is_admin_disabled = 0).")
