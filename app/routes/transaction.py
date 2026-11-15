@@ -1279,12 +1279,11 @@ def sync_single_transaction(trx):
                         trx.sn = clean_d_sn
                     changed = True
 
-                    # DETEKSI OTOMATIS GANGGUAN DIGIFLAZZ (RC 41: Gangguan, 55: Pasca Gangguan, atau keyword)
-                    if rc in ['41', '55'] or 'gangguan' in str(raw_d_msg).lower() or 'cut off' in str(raw_d_msg).lower():
+                    # Deteksi gangguan upstream terverifikasi (HANYA RC 55 atau 62, TIDAK ADA RC 42 / 'cut off')
+                    if rc in ['55', '62'] and trx.sku_code:
                         try:
-                            if trx.sku_code:
-                                Product.query.filter_by(sku_code=trx.sku_code).update({'is_active': False})
-                                print(f"[AUTO-GANGGUAN] SKU {trx.sku_code} otomatis diubah ke Gangguan (is_active=False) dari sync RC {rc}")
+                            from app.services.digiflazz import auto_handle_product_disruption
+                            auto_handle_product_disruption(trx.sku_code, rc, raw_d_msg, source='TRANSACTION_SYNC')
                         except Exception as e_act:
                             print(f"[AUTO-GANGGUAN ERROR] {e_act}")
                 elif 'pending' in d_status or 'process' in d_status or rc == '03':
@@ -1594,12 +1593,11 @@ def callback_digiflazz():
             else:
                 trx.sn = clean_digi_sn
 
-            # DETEKSI OTOMATIS GANGGUAN DIGIFLAZZ (RC 41: Gangguan, 42: Cut-Off, 55: Pasca Gangguan, 62: Seller Gangguan)
-            if rc in ['41', '42', '55', '62'] or 'gangguan' in str(sn or message).lower() or 'cut off' in str(sn or message).lower():
+            # Deteksi gangguan upstream terverifikasi (HANYA RC 55 atau 62, TIDAK ADA RC 42 / 'cut off')
+            if rc in ['55', '62'] and trx.sku_code:
                 try:
-                    if trx.sku_code:
-                        Product.query.filter_by(sku_code=trx.sku_code).update({'is_active': False})
-                        print(f"[AUTO-GANGGUAN] SKU {trx.sku_code} otomatis diubah ke Gangguan (is_active=False) dari callback webhook RC {rc}")
+                    from app.services.digiflazz import auto_handle_product_disruption
+                    auto_handle_product_disruption(trx.sku_code, rc, sn or message, source='WEBHOOK_CALLBACK')
                 except Exception as e_act:
                     print(f"[AUTO-GANGGUAN ERROR] {e_act}")
         elif 'pending' in status or 'process' in status or rc == '03':

@@ -77,22 +77,45 @@ def get_rc_message(rc, default_msg=None):
     rc_str = str(rc).strip()
     return DIGIFLAZZ_RC.get(rc_str, default_msg or f"Respon kode {rc_str}")
 
-def auto_handle_product_disruption(sku_code, rc, message=None):
+def auto_handle_product_disruption(sku_code, rc, message=None, source='TRANSACTION'):
     """
     Smart Auto-Detect Gangguan Real-Time:
-    Otomatis menonaktifkan produk (is_active = False) jika Digiflazz mengembalikan
-    kode gangguan (RC 55, 62, 41, 42). Mencegah transaksi gagal beruntun pada user lain.
+    Otomatis menonaktifkan produk (is_active = False) HANYA jika Digiflazz mengembalikan
+    kode gangguan resmi provider (RC 55: Produk Gangguan, RC 62: Seller Gangguan).
+    
+    PERINGATAN AUDIT & FORENSIK:
+    - DILARANG mematikan produk untuk RC 42 ("Nomor tujuan salah/terblokir/cut off")
+      karena nomor salah adalah kesalahan pelanggan, bukan gangguan produk!
+    - DILARANG mematikan produk untuk RC 41 ("SKU tidak ditemukan").
+    - DILARANG menggunakan string matching kata 'cut off' pada pesan transaksi.
     """
     if not sku_code:
         return
-    rc_str = str(rc).strip()
-    if rc_str in ['55', '62', '41', '42']:
+    rc_str = str(rc).strip() if rc else ''
+    # HANYA respon kode 55 (Produk Gangguan) dan 62 (Seller Gangguan)
+    if rc_str in ['55', '62']:
         try:
             prod = Product.query.filter_by(sku_code=sku_code).first()
-            if prod and prod.is_active:
+            if prod and prod.is_active and not getattr(prod, 'is_admin_disabled', False):
+                old_stat = getattr(prod, 'availability_status', 'ACTIVE')
                 prod.is_active = False
+                prod.last_sync_status = 'CUTOFF_SELLER' if rc_str == '62' else 'CUTOFF_PROVIDER'
+                reason_txt = f"Outage terkonfirmasi RC {rc_str} ({DIGIFLAZZ_RC.get(rc_str, 'Gangguan')}): {message or '-'}"
+                prod.status_reason = reason_txt[:255]
+                prod.updated_at = datetime.utcnow()
+                
+                from app.models.product import record_product_status_change
+                record_product_status_change(
+                    sku_code=sku_code,
+                    old_status=old_stat,
+                    new_status='CUTOFF',
+                    source=f'{source}_RC_{rc_str}',
+                    reason=reason_txt,
+                    rc=rc_str,
+                    changed_by='auto_disruption_handler'
+                )
                 db.session.commit()
-                print(f"[AUTO-DETECT GANGGUAN] SKU '{sku_code}' dinonaktifkan otomatis di DB (RC: {rc_str} - {message or DIGIFLAZZ_RC.get(rc_str)})")
+                print(f"[AUTO-DETECT GANGGUAN VALID] SKU '{sku_code}' dinonaktifkan sementara (RC: {rc_str} - {reason_txt})")
         except Exception as e_disrupt:
             print(f"[AUTO-DETECT ERROR] Gagal menonaktifkan SKU {sku_code}: {e_disrupt}")
 
@@ -344,20 +367,38 @@ def sync_products(force=False, notify_admin_bot=True, include_pasca=False):
                         if is_trig:
                             update_count += 1
                 
-                # Sinkronkan status aktif / gangguan secara real-time:
+                # Sinkronkan status aktif / gangguan secara real-time (Auto-Recovery & Audit Trail):
+                sync_time = datetime.utcnow()
+                prod_upstream_status = 'NORMAL' if product_active else ('CUTOFF_BUYER' if not buyer_status else 'CUTOFF_SELLER')
+                product.last_sync_status = prod_upstream_status
+                product.last_sync_at = sync_time
+
                 # 1. Jika produk digembok manual oleh Admin (is_admin_disabled == True):
                 #    Pertahankan status NONAKTIF agar tidak teraktifkan oleh auto-sync.
                 # 2. Jika produk TIDAK digembok (is_admin_disabled == False):
-                #    Status is_active mengikuti status realtime provider Digiflazz (aktif saat normal, nonaktif saat cut-off/gangguan).
-                #    Auto-sync DILARANG mengubah is_admin_disabled menjadi True secara otomatis!
+                #    - AUTO-RECOVERY: Jika upstream kembali normal, otomatis pulihkan is_active = True!
+                #    - AUTO-CUTOFF: Jika upstream cut-off/gangguan, nonaktifkan is_active = False!
                 if bool(getattr(product, 'is_admin_disabled', False)):
                     if product.is_active:
+                        old_s = getattr(product, 'availability_status', 'ACTIVE')
                         product.is_active = False
+                        product.status_reason = "Admin Lock: Dikunci manual oleh Admin"
+                        from app.models.product import record_product_status_change
+                        record_product_status_change(sku, old_s, 'LOCKED', 'DIGIFLAZZ_SYNC', product.status_reason, changed_by='cron_sync')
                         update_count += 1
                 else:
                     new_active = bool(product_active)
                     if product.is_active != new_active:
+                        old_s = getattr(product, 'availability_status', 'CUTOFF' if not product.is_active else 'ACTIVE')
+                        new_s = 'ACTIVE' if new_active else 'CUTOFF'
                         product.is_active = new_active
+                        if new_active:
+                            product.status_reason = "Auto-Recovery: Provider Digiflazz kembali normal"
+                        else:
+                            product.status_reason = f"Provider Outage: Digiflazz {prod_upstream_status}"
+                        
+                        from app.models.product import record_product_status_change
+                        record_product_status_change(sku, old_s, new_s, 'DIGIFLAZZ_SYNC', product.status_reason, changed_by='cron_sync')
                         update_count += 1
 
                 # Sinkronkan nama seller Digiflazz secara otomatis
@@ -418,10 +459,10 @@ def sync_products(force=False, notify_admin_bot=True, include_pasca=False):
             if 'PASCA' in c_str or 'TAGIHAN' in c_str or b_str in PASCABAYAR_BRANDS:
                 continue
 
-            # KRITIS: HANYA NONAKTIFKAN (SOFT-DISABLE), JANGAN DIHAPUS (NO HARD DELETE)!
-            if prod.is_active:
-                prod.is_active = False
-                deactivated_count += 1
+            # Produk tidak ditemukan dalam respons saat ini: beri tanda OMITTED, jangan langsung matikan
+            prod.last_sync_status = 'OMITTED'
+            prod.last_sync_at = datetime.utcnow()
+            prod.status_reason = 'Tidak terdaftar dalam respons pricelist Digiflazz saat ini'
 
     # Selalu pastikan produk pascabayar nasional (PDAM se-Indonesia, BPJS, PLN Pasca, Telkom) tersedia & aktif
     try:

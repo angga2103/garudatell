@@ -40,8 +40,6 @@ def run_migration():
                 print(f"  [+] Kolom 'user.{col_name}' berhasil ditambahkan.")
             except Exception as e:
                 print(f"  [!] Gagal tambah kolom user.{col_name}: {e}")
-        else:
-            print(f"  [i] Kolom 'user.{col_name}' sudah ada.")
 
     # 2. Tambah kolom transaction jika belum ada
     cur.execute("PRAGMA table_info(`transaction`);")
@@ -49,7 +47,11 @@ def run_migration():
 
     new_trx_cols = [
         ("device_id", "INTEGER REFERENCES trusted_device(id)"),
-        ("device_name", "VARCHAR(100)")
+        ("device_name", "VARCHAR(100)"),
+        ("seller_name", "VARCHAR(100)"),
+        ("seller_tele", "VARCHAR(100)"),
+        ("seller_wa", "VARCHAR(50)"),
+        ("base_price", "REAL DEFAULT 0.0")
     ]
 
     for col_name, col_type in new_trx_cols:
@@ -59,10 +61,46 @@ def run_migration():
                 print(f"  [+] Kolom 'transaction.{col_name}' berhasil ditambahkan.")
             except Exception as e:
                 print(f"  [!] Gagal tambah kolom transaction.{col_name}: {e}")
-        else:
-            print(f"  [i] Kolom 'transaction.{col_name}' sudah ada.")
 
-    # 3. Buat tabel commission_logs jika belum ada
+    # 3. Tambah kolom product (Pemisahan Status & Pelacak DigiFlazz)
+    cur.execute("PRAGMA table_info(product);")
+    prod_cols = [row[1] for row in cur.fetchall()]
+
+    new_prod_cols = [
+        ("seller_name", "VARCHAR(100)"),
+        ("is_admin_disabled", "BOOLEAN DEFAULT 0"),
+        ("last_sync_status", "VARCHAR(20) DEFAULT 'NORMAL'"),
+        ("last_sync_at", "DATETIME"),
+        ("status_reason", "VARCHAR(255)"),
+        ("updated_at", "DATETIME")
+    ]
+
+    for col_name, col_type in new_prod_cols:
+        if col_name not in prod_cols:
+            try:
+                cur.execute(f"ALTER TABLE product ADD COLUMN {col_name} {col_type};")
+                print(f"  [+] Kolom 'product.{col_name}' berhasil ditambahkan.")
+            except Exception as e:
+                print(f"  [!] Gagal tambah kolom product.{col_name}: {e}")
+
+    # 4. Buat tabel audit trail product_status_logs jika belum ada
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS product_status_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sku_code VARCHAR(50) NOT NULL,
+        old_status VARCHAR(30),
+        new_status VARCHAR(30) NOT NULL,
+        source VARCHAR(50) NOT NULL,
+        reason TEXT,
+        rc VARCHAR(10),
+        changed_by VARCHAR(100) DEFAULT 'system',
+        created_at DATETIME
+    );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_pslog_sku ON product_status_logs (sku_code);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_pslog_created ON product_status_logs (created_at);")
+
+    # 5. Buat tabel commission_logs jika belum ada
     cur.execute("""
     CREATE TABLE IF NOT EXISTS commission_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,7 +119,7 @@ def run_migration():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_comm_trx ON commission_logs (transaction_id);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_comm_status ON commission_logs (status);")
 
-    # 4. Buat tabel trusted_device jika belum ada
+    # 6. Buat tabel trusted_device jika belum ada
     cur.execute("""
     CREATE TABLE IF NOT EXISTS trusted_device (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,7 +143,6 @@ def run_migration():
     );
     """)
 
-    # Cek kolom baru pada trusted_device jika tabel sudah ada sebelumnya
     cur.execute("PRAGMA table_info(trusted_device);")
     dev_cols = [row[1] for row in cur.fetchall()]
     new_dev_cols = [
@@ -126,13 +163,10 @@ def run_migration():
         if col_name not in dev_cols:
             try:
                 cur.execute(f"ALTER TABLE trusted_device ADD COLUMN {col_name} {col_type};")
-                print(f"  [+] Kolom 'trusted_device.{col_name}' berhasil ditambahkan.")
-            except Exception as e:
-                print(f"  [!] Gagal tambah kolom trusted_device.{col_name}: {e}")
-        else:
-            print(f"  [i] Kolom 'trusted_device.{col_name}' sudah ada.")
+            except Exception:
+                pass
 
-    # 5. Buat tabel branch_mutation jika belum ada
+    # 7. Buat tabel branch_mutation jika belum ada
     cur.execute("""
     CREATE TABLE IF NOT EXISTS branch_mutation (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,15 +185,7 @@ def run_migration():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_bmut_user_created ON branch_mutation (user_id, created_at);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_bmut_type ON branch_mutation (type);")
 
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_device_user ON trusted_device (user_id);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_device_uuid ON trusted_device (device_uuid);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_device_status ON trusted_device (status);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_device_token ON trusted_device (approval_token);")
-    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_device_activation ON trusted_device (activation_token);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_trx_device ON `transaction` (device_id);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_trx_device_name ON `transaction` (device_name);")
-
-    # 6. Buat tabel device_session_log jika belum ada
+    # 8. Buat tabel device_session_log jika belum ada
     cur.execute("""
     CREATE TABLE IF NOT EXISTS device_session_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,14 +198,11 @@ def run_migration():
         created_at DATETIME
     );
     """)
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_devlog_user ON device_session_log (user_id);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_devlog_event ON device_session_log (event_type);")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_devlog_created ON device_session_log (created_at);")
 
     conn.commit()
     conn.close()
 
-    # 6. Pastikan seluruh produk pascabayar nasional terdaftar di database
+    # 9. Seeding katalog pascabayar nasional
     try:
         from app import create_app
         from app.services.pascabayar_service import seed_pascabayar_products
@@ -190,7 +213,16 @@ def run_migration():
     except Exception as e:
         print(f"  [!] Peringatan saat seeding pascabayar: {e}")
 
-    print("[SUCCESS] Migrasi database berhasil diselesaikan 100%!")
+    # 10. Auto-Recovery & Rekonsiliasi Otomatis False Cutoff (Telkomsel & Dicky Flash)
+    try:
+        from tools.reconcile_cutoff_products import run_reconciliation
+        print("  [*] Menjalankan rekonsiliasi otomatis produk Cutoff...")
+        res = run_reconciliation(provider_filter='ALL', dry_run=False)
+        print(f"  [+] Rekonsiliasi selesai: {res.get('recovered', 0)} produk FALSE CUTOFF berhasil dipulihkan!")
+    except Exception as e_rec:
+        print(f"  [!] Catatan rekonsiliasi: {e_rec}")
+
+    print("[SUCCESS] Migrasi database & pemulihan status berhasil diselesaikan 100%!")
 
 if __name__ == '__main__':
     run_migration()

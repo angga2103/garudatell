@@ -216,7 +216,11 @@ def create_app(test_config=None):
                 prod_cols = [c['name'] for c in inspector.get_columns('product')]
                 new_prod_cols = [
                     ('seller_name', 'VARCHAR(100)'),
-                    ('is_admin_disabled', 'BOOLEAN DEFAULT 0')
+                    ('is_admin_disabled', 'BOOLEAN DEFAULT 0'),
+                    ('last_sync_status', 'VARCHAR(20) DEFAULT "NORMAL"'),
+                    ('last_sync_at', 'DATETIME'),
+                    ('status_reason', 'VARCHAR(255)'),
+                    ('updated_at', 'DATETIME')
                 ]
                 with db.engine.connect() as conn:
                     for c_name, c_type in new_prod_cols:
@@ -226,16 +230,16 @@ def create_app(test_config=None):
                                 app.logger.info(f"[AUTO-MIGRATE] Kolom product.{c_name} berhasil ditambahkan ke database.")
                             except Exception as ex_col:
                                 app.logger.warning(f"Gagal tambah kolom product.{c_name}: {ex_col}")
-                    
-                    # Pemulihan & Pelepasan Gembok Otomatis: Buka seluruh produk yang sempat terkunci otomatis
-                    try:
-                        conn.execute(db.text("UPDATE product SET is_admin_disabled = 0 WHERE is_admin_disabled = 1"))
-                        conn.execute(db.text("UPDATE product SET is_active = 1 WHERE is_admin_disabled = 0"))
-                        app.logger.info("[PRODUCT UNLOCK] Berhasil melepaskan seluruh gembok admin dan memulihkan status produk.")
-                    except Exception as ex_unlock:
-                        app.logger.warning(f"Gagal lepas gembok otomatis: {ex_unlock}")
-
                     conn.commit()
+
+            # Pastikan tabel audit trail product_status_logs terdaftar
+            if 'product_status_logs' not in inspector.get_table_names():
+                try:
+                    from app.models.product import ProductStatusLog
+                    ProductStatusLog.__table__.create(db.engine, checkfirst=True)
+                    app.logger.info("[AUTO-MIGRATE] Tabel product_status_logs berhasil dibuat.")
+                except Exception as ex_psl:
+                    app.logger.warning(f"Gagal buat tabel product_status_logs: {ex_psl}")
 
             # Auto-migrate kolom baru tabel transaction jika belum ada
             if 'transaction' in inspector.get_table_names():
