@@ -64,7 +64,6 @@ def test_csrf_hardening():
     print("\n[STEP 3] Menguji Webhook Eksternal Pihak Ketiga (Tetap @csrf.exempt)...")
     webhook_endpoints = [
         ('/trx/callback/digiflazz', {'data': {}}),
-        ('/trx/callback/paymentkita', {'ref_id': 'NONEXISTENT', 'status': 'failed'}),
         ('/trx/callback/pakasir', {'order_id': 'NONEXISTENT'})
     ]
 

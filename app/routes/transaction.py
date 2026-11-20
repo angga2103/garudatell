@@ -1003,43 +1003,11 @@ def generate_qris(ref_id):
                 })
             return jsonify({'status': 'error', 'message': f"[PAKASIR] {err}"}), 400
 
-    # 2. DEFAULT: PAYMENTKITA
-    from app.services.paymentkita_service import PaymentKitaService
-    pk_config = {
-        'merchant_id': os.getenv('PAYMENTKITA_MERCHANT_ID', ''),
-        'secret': os.getenv('PAYMENTKITA_SECRET', '')
-    }
-    
-    try:
-        pk_service = PaymentKitaService(pk_config)
-        nominal_int = int(float(trx.amount))
-        res_pk = pk_service.create_order(trx.ref_id, nominal_int, "QRIS")
-        
-        if res_pk and isinstance(res_pk, dict):
-            if res_pk.get('data'):
-                data_pk = res_pk.get('data', {})
-                qr_url = data_pk.get('qr_link') or data_pk.get('pay_url') or data_pk.get('qr_url')
-                qr_string = data_pk.get('qr_string') or data_pk.get('qris_string')
-                
-                if qr_url or qr_string:
-                    return jsonify({
-                        'status': 'success',
-                        'gateway': 'paymentkita',
-                        'qr_url': qr_url,
-                        'qr_string': qr_string,
-                        'fee': 0,
-                        'total_payment': nominal_int,
-                        'amount': nominal_int
-                    })
-            
-            # Tampilkan pesan error ASLI dari server jika gagal
-            err = res_pk.get('error_msg') or res_pk.get('message') or 'Ditolak oleh Server Pusat'
-            return jsonify({'status': 'error', 'message': f"[ERROR API] {err}"}), 400
-            
-        return jsonify({'status': 'error', 'message': 'Respon API kosong atau tidak valid.'}), 500
-        
-    except Exception as e:
-        return jsonify({'status': 'error', 'message': f"[KORSLETING] {str(e)}"}), 500
+    # Gateway dinonaktifkan atau tidak ditemukan
+    return jsonify({
+        'status': 'error',
+        'message': 'Metode pembayaran QRIS dinonaktifkan atau gateway tidak tersedia.'
+    }), 400
 
 @trx_bp.route('/cancel/<ref_id>', methods=['POST'])
 @login_required
@@ -1126,13 +1094,7 @@ def check_status(ref_id):
                 if p_status in ['completed', 'success', 'paid', 'settlement'] or 'already completed' in str(res).lower():
                     is_paid = True
         else:
-            from app.services.paymentkita_service import PaymentKitaService
-            pk_config = {'merchant_id': os.getenv('PAYMENTKITA_MERCHANT_ID', ''), 'secret': os.getenv('PAYMENTKITA_SECRET', '')}
-            pk_service = PaymentKitaService(pk_config)
-            res = pk_service.check_order(trx.ref_id)
-            res_str = str(res).upper()
-            if any(k in res_str for k in ["'STATUS': 'PAID'", '"STATUS": "PAID"', "'STATUS': 'SUCCESS'", '"STATUS": "SUCCESS"', "'STATUS': 'SETTLEMENT'"]):
-                is_paid = True
+            pass
 
         if is_paid:
             process_paid_order(trx)
@@ -1711,82 +1673,7 @@ def process_paid_order(trx):
     return svc_process_paid_order(trx)
 
 
-@trx_bp.route('/callback/paymentkita', methods=['POST'])
-@csrf.exempt
-def callback_paymentkita():
-    """
-    Webhook callback dari PaymentKita untuk update status pembayaran QRIS.
-    Dokumentasi: Sesuaikan dengan docs PaymentKita
-    """
-    try:
-        # Parse request
-        data = request.get_json() or request.form.to_dict()
-        
-        # Validasi signature untuk keamanan
-        merchant_id = os.getenv('PAYMENTKITA_MERCHANT_ID', '').strip()
-        secret = os.getenv('PAYMENTKITA_SECRET', '').strip()
-        
-        ref_id = data.get('ref_id') or data.get('reference_id') or data.get('order_id')
-        status = data.get('status', '').lower()
-        
-        if not ref_id:
-            return jsonify({'status': 'error', 'message': 'Missing ref_id'}), 400
-        
-        # Validasi signature (CRITICAL SECURITY)
-        is_pk_valid = False
-        import hmac
-        if merchant_id and secret:
-            amount = str(data.get('amount', ''))
-            signature_string = f"{merchant_id}{secret}{ref_id}{amount}{status}"
-            expected_sign = hashlib.md5(signature_string.encode()).hexdigest()
-            received_sign = data.get('signature') or data.get('sign', '')
-            if received_sign and hmac.compare_digest(str(received_sign).lower(), str(expected_sign).lower()):
-                is_pk_valid = True
-        else:
-            # Re-verifikasi Server-to-Server langsung ke API PaymentKita jika signature tidak sesuai
-            try:
-                from app.services.paymentkita_service import PaymentKitaService
-                pk_service = PaymentKitaService({'merchant_id': merchant_id, 'secret': secret})
-                chk = pk_service.check_order(ref_id)
-                chk_str = str(chk).upper()
-                if any(k in chk_str for k in ["'STATUS': 'PAID'", '"STATUS": "PAID"', "'STATUS': 'SUCCESS'", '"STATUS": "SUCCESS"']):
-                    is_pk_valid = True
-                    print(f"[SECURITY OK] PaymentKita webhook verified via Server-to-Server API for {ref_id}")
-            except Exception as e_chk:
-                print(f"[SECURITY PK CHECK ERROR] {e_chk}")
 
-        if not is_pk_valid:
-            print(f"[SECURITY ALERT] Invalid PaymentKita signature/order for {ref_id}")
-            return jsonify({'status': 'error', 'message': 'Invalid signature or unverified payment'}), 403
-        
-        # Cari transaksi
-        trx = Transaction.query.filter_by(ref_id=ref_id).first()
-        
-        if not trx:
-            return jsonify({'status': 'error', 'message': 'Transaction not found'}), 404
-        
-        # Idempotency check: jika status pembayaran sudah PAID, abaikan webhook duplikat
-        if trx.payment_status == 'PAID':
-            return jsonify({'status': 'success', 'message': 'Payment already processed'}), 200
-
-        # Update payment status berdasarkan callback
-        old_payment_status = trx.payment_status
-        
-        if status in ['paid', 'success', 'settlement']:
-            process_paid_order(trx)
-        elif status in ['failed', 'expired', 'cancelled']:
-            trx.payment_status = 'FAILED'
-            trx.status = 'CANCELLED'
-            trx.updated_at = db.func.now()
-            db.session.commit()
-        
-        print(f"[WEBHOOK PAYMENTKITA] {ref_id}: {old_payment_status} -> {trx.payment_status}")
-        return jsonify({'status': 'success', 'message': 'Callback processed'}), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        print(f"[ERROR WEBHOOK PAYMENTKITA] {str(e)}")
-        return jsonify({'status': 'error', 'message': 'Internal error'}), 500
 
 
 @trx_bp.route('/callback/pakasir', methods=['POST'])

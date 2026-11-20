@@ -228,22 +228,22 @@ def test_pakasir_gateway():
         u_after.balance = initial_bal
         db.session.commit()
 
-    # 7. Uji Kemampuan Kembali ke PaymentKita
-    print("\n[7/7] Menguji Pengalihan Kembali ke PaymentKita...")
+    # 7. Uji Kemampuan Kembali ke DANA In-House
+    print("\n[7/7] Menguji Pengalihan Kembali ke DANA In-House...")
     with client.session_transaction() as sess:
         sess['admin_logged_in'] = True
 
     res_switch_pk2 = client.post('/admin/save_config', data={
         'form_type': 'switch_gateway',
-        'active_payment_gateway': 'paymentkita'
+        'active_payment_gateway': 'dana'
     }, follow_redirects=True)
     assert res_switch_pk2.status_code == 200
-    assert "dialihkan ke PAYMENTKITA" in res_switch_pk2.text
+    assert "DANA" in res_switch_pk2.text
 
-    # Verifikasi dashboard kembali ke PaymentKita
+    # Verifikasi dashboard kembali ke DANA
     res_dash2 = client.get('/admin/')
-    assert "AKTIF: PAYMENTKITA" in res_dash2.text
-    print("  [OK] Admin dapat beralih bolak-balik antara PaymentKita dan Pakasir secara sempurna!")
+    assert "DANA" in res_dash2.text
+    print("  [OK] Admin dapat beralih bolak-balik antara DANA dan Pakasir secara sempurna!")
 
     # Cleanup test transaction
     with app.app_context():

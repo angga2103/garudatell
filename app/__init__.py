@@ -133,7 +133,7 @@ def create_app(test_config=None):
 
     # Daftarkan Alias Route Webhook Callback (/api/callback/... & /callback/...)
     from app.routes.transaction import (
-        callback_digiflazz, callback_paymentkita, callback_pakasir, 
+        callback_digiflazz, callback_pakasir, 
         callback_vipreseller, callback_dana_mutasi, callback_dana_ping,
         callback_bot_dana_mutasi, callback_bot_dana_ping
     )
@@ -142,8 +142,6 @@ def create_app(test_config=None):
         ('/callback/vipreseller', callback_vipreseller),
         ('/api/callback/digiflazz', callback_digiflazz),
         ('/callback/digiflazz', callback_digiflazz),
-        ('/api/callback/paymentkita', callback_paymentkita),
-        ('/callback/paymentkita', callback_paymentkita),
         ('/api/callback/pakasir', callback_pakasir),
         ('/callback/pakasir', callback_pakasir),
         ('/api/callback/dana-mutasi', callback_dana_mutasi),
@@ -529,7 +527,7 @@ def create_app(test_config=None):
         except Exception:
             return dict(global_unread_notif_count=0)
 
-    # Global Context Processor: Status & Nama Payment Gateway Aktif (DANA / Pakasir / PaymentKita / Off)
+    # Global Context Processor: Status & Nama Payment Gateway Aktif (DANA / Pakasir / Off)
     @app.context_processor
     def inject_payment_gateway():
         try:
@@ -543,8 +541,8 @@ def create_app(test_config=None):
             )
         except Exception:
             return dict(
-                active_payment_gateway='paymentkita',
-                active_pg='paymentkita',
+                active_payment_gateway='dana',
+                active_pg='dana',
                 is_payment_gateway_enabled=True
             )
 

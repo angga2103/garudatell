@@ -111,10 +111,10 @@ class TestDirectQrisAndDanaPayhook(unittest.TestCase):
             self.assertEqual(crc_actual, crc_calc, f"CRC tidak cocok pada nominal {amt}")
 
     # ============================================================
-    # 2. TEST PENGATURAN PAYMENT GATEWAY (DANA vs PAKASIR vs PAYMENTKITA vs OFF)
+    # 2. TEST PENGATURAN PAYMENT GATEWAY (DANA vs PAKASIR vs OFF)
     # ============================================================
     def test_03_payment_gateway_switch_modes(self):
-        """Memverifikasi fungsi pemilihan 4 mode: dana, pakasir, paymentkita, off."""
+        """Memverifikasi fungsi pemilihan 3 mode: dana, pakasir, off."""
         # Mode 1: DANA In-House
         set_setting_value("active_payment_gateway", "dana")
         invalidate_setting_cache()
@@ -127,13 +127,7 @@ class TestDirectQrisAndDanaPayhook(unittest.TestCase):
         self.assertEqual(get_active_payment_gateway(), "pakasir")
         self.assertTrue(is_payment_gateway_enabled(), "Mode Pakasir harus terhitung aktif")
 
-        # Mode 3: PaymentKita
-        set_setting_value("active_payment_gateway", "paymentkita")
-        invalidate_setting_cache()
-        self.assertEqual(get_active_payment_gateway(), "paymentkita")
-        self.assertTrue(is_payment_gateway_enabled(), "Mode PaymentKita harus terhitung aktif")
-
-        # Mode 4: OFF (Semua QRIS mati, hanya saldo)
+        # Mode 3: OFF (Semua QRIS mati, hanya saldo)
         set_setting_value("active_payment_gateway", "off")
         invalidate_setting_cache()
         self.assertEqual(get_active_payment_gateway(), "off")

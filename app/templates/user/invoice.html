@@ -981,7 +981,7 @@
                 </div>
             </div>
         {% else %}
-            <!-- QRIS GATEWAY STANDARD (PAKASIR / PAYMENTKITA) -->
+            <!-- QRIS GATEWAY STANDARD (PAKASIR) -->
             <div class="qris-container">
                 <div class="qris-title">
                     <i class="fas fa-qrcode" style="color: #00877a;"></i> Pindai Barcode QRIS untuk Bayar
@@ -1292,7 +1292,7 @@ function copyDanaCardNumber() {
     }
 }
 
-// Load QRIS Image (Hanya jika Gateway Luar Pakasir / PaymentKita)
+// Load QRIS Image (Hanya jika Gateway Luar Pakasir)
 {% if trx.payment_status == 'UNPAID' and trx.status not in ['CANCELLED', 'EXPIRED'] and trx.payment_method and trx.payment_method|upper == 'QRIS' and active_pg not in ['dana', 'dana_inhouse', 'inhouse'] %}
 window.addEventListener('DOMContentLoaded', function() {
     fetch('/trx/generate_qris/{{ trx.ref_id }}')

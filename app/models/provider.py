@@ -8,7 +8,7 @@ class Provider(db.Model):
     name = db.Column(db.String(100), nullable=False)
 
     # CORE DRIVER SYSTEM (SINGLE SOURCE)
-    driver = db.Column(db.String(50), default="paymentkita")
+    driver = db.Column(db.String(50), default="pakasir")
 
     provider_type = db.Column(db.String(50), default="payment")
 

@@ -60,11 +60,9 @@ def dashboard():
         'digi_user': clean_str(os.getenv('DIGI_USER')),
         'digi_key': clean_str(os.getenv('DIGI_KEY')),
         'digi_url': clean_str(os.getenv('DIGI_URL', 'https://api.digiflazz.com/v1')),
-        'pk_merchant': clean_str(os.getenv('PAYMENTKITA_MERCHANT_ID')),
-        'pk_secret': clean_str(os.getenv('PAYMENTKITA_SECRET')),
         'pakasir_project': clean_str(os.getenv('PAKASIR_PROJECT')),
         'pakasir_key': clean_str(os.getenv('PAKASIR_API_KEY')),
-        'active_pg': clean_str(os.getenv('ACTIVE_PAYMENT_GATEWAY', 'paymentkita')).lower(),
+        'active_pg': clean_str(os.getenv('ACTIVE_PAYMENT_GATEWAY', 'dana')).lower(),
         'bot_cs_token': clean_str(os.getenv('BOT_CS_TOKEN')),
         'bot_cs_chat': clean_str(os.getenv('BOT_CS_CHAT_ID')),
         'bot_notif_token': clean_str(os.getenv('BOT_NOTIF_TOKEN')),
@@ -134,17 +132,16 @@ def save_config():
         return redirect(url_for('admin.dashboard'))
     elif form_type == 'switch_gateway':
         target_gw = clean_str(request.form.get('active_payment_gateway', 'dana')).lower()
-        if target_gw in ['dana', 'paymentkita', 'pakasir', 'off', 'none', 'disabled']:
+        if target_gw in ['dana', 'pakasir', 'off', 'none', 'disabled']:
             set_key(ENV_FILE, 'ACTIVE_PAYMENT_GATEWAY', target_gw)
             from app.services.setting_service import set_setting_value
-            set_setting_value('active_payment_gateway', target_gw, 'Status Payment Gateway Aktif (dana/pakasir/paymentkita/off)')
+            set_setting_value('active_payment_gateway', target_gw, 'Status Payment Gateway Aktif (dana/pakasir/off)')
             if target_gw in ['off', 'none', 'disabled']:
                 flash("✅ Semua Gateway QRIS berhasil DINONAKTIFKAN! Pembayaran beralih ke Saldo Akun.", 'success')
             elif target_gw == 'dana':
                 flash("✅ QRIS In-House DANA (0% MDR Fee via PayHook) berhasil diaktifkan sebagai metode pembayaran utama!", 'success')
             else:
-                gw_name = "PAKASIR" if target_gw == 'pakasir' else "PAYMENTKITA"
-                flash(f"✅ Payment Gateway utama berhasil dialihkan ke {gw_name}!", 'success')
+                flash("✅ Payment Gateway utama berhasil dialihkan ke PAKASIR!", 'success')
         else:
             flash("Pilihan payment gateway tidak valid!", 'danger')
         return redirect(url_for('admin.dashboard'))
@@ -174,13 +171,7 @@ def save_config():
         load_dotenv(ENV_FILE, override=True)
         flash('✅ Pengaturan Digiflazz & Webhook berhasil disimpan!', 'success')
         return redirect(url_for('admin.dashboard'))
-    elif form_type == 'paymentkita':
-        set_key(ENV_FILE, 'PAYMENTKITA_MERCHANT_ID', clean_str(request.form.get('pk_merchant')))
-        if request.form.get('pk_secret'): set_key(ENV_FILE, 'PAYMENTKITA_SECRET', clean_str(request.form.get('pk_secret')))
-        if request.form.get('set_active') == '1':
-            set_key(ENV_FILE, 'ACTIVE_PAYMENT_GATEWAY', 'paymentkita')
-            flash('Kredensial PaymentKita disimpan & dijadikan Payment Gateway Aktif!', 'success')
-            return redirect(url_for('admin.dashboard'))
+
     elif form_type == 'pakasir':
         set_key(ENV_FILE, 'PAKASIR_PROJECT', clean_str(request.form.get('pakasir_project')))
         if request.form.get('pakasir_key'): set_key(ENV_FILE, 'PAKASIR_API_KEY', clean_str(request.form.get('pakasir_key')))
@@ -275,26 +266,7 @@ def test_connection(tipe):
         except Exception as e:
             flash(f"❌ Error VIP-Reseller: {str(e)}", 'danger')
 
-    elif tipe == 'paymentkita':
-        from app.services.paymentkita_service import PaymentKitaService
-        pk_config = {
-            'merchant_id': clean_str(os.getenv('PAYMENTKITA_MERCHANT_ID')),
-            'secret': clean_str(os.getenv('PAYMENTKITA_SECRET'))
-        }
-        if not pk_config['merchant_id'] or not pk_config['secret']:
-            flash('❌ Merchant ID atau Secret Key PaymentKita belum lengkap!', 'danger')
-            return redirect(url_for('admin.dashboard'))
-        try:
-            pk = PaymentKitaService(pk_config)
-            res = pk.balance()
-            if res and res.get('status'):
-                bal = res.get('data', {}).get('balance', 0)
-                flash(f"✅ Koneksi PaymentKita Sukses! Saldo Merchant: Rp {bal:,.0f}", 'success')
-            else:
-                err = res.get('error') or res.get('message') or 'Ditolak oleh PaymentKita'
-                flash(f"❌ PaymentKita: {err}", 'danger')
-        except Exception as e:
-            flash(f"❌ Error PaymentKita: {str(e)}", 'danger')
+
 
     elif tipe == 'pakasir':
         from app.services.pakasir_service import PakasirService

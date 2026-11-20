@@ -139,32 +139,9 @@ class TestSecurityAuditFixes(unittest.TestCase):
         self.assertEqual(res_repeat.status_code, 400)
         self.assertIn('sudah berhasil dibayar', res_repeat.get_json()['message'])
 
-    def test_02_paymentkita_missing_signature_rejected(self):
-        trx = Transaction(
-            ref_id='DEP-PK-SEC-01',
-            user_id=self.user.id,
-            sku_code='DEPOSIT_SALDO',
-            product_name='Deposit Saldo',
-            target_number='Akun Saya',
-            amount=50000.0,
-            payment_method='QRIS',
-            payment_status='UNPAID',
-            status='UNPAID',
-            is_prepaid=True
-        )
-        db.session.add(trx)
-        db.session.commit()
-
-        payload = {
-            'ref_id': 'DEP-PK-SEC-01',
-            'amount': '50000',
-            'status': 'paid'
-        }
-        res = self.client.post('/callback/paymentkita', json=payload)
-        self.assertEqual(res.status_code, 403)
-
-        trx_check = Transaction.query.filter_by(ref_id='DEP-PK-SEC-01').first()
-        self.assertEqual(trx_check.payment_status, 'UNPAID')
+    def test_02_paymentkita_route_removed(self):
+        res = self.client.post('/callback/paymentkita', json={'ref_id': 'DEP-PK-SEC-01'})
+        self.assertEqual(res.status_code, 404)
 
     @patch('app.services.pakasir_service.PakasirService.check_transaction')
     def test_03_pakasir_webhook_server_verification(self, mock_chk):

@@ -52,8 +52,6 @@ def run_simulation():
         'DIGI_USER',
         'DIGI_KEY',
         'DIGI_URL',
-        'PAYMENTKITA_MERCHANT_ID',
-        'PAYMENTKITA_SECRET',
         'WA_BOT_SECRET_TOKEN',
         'CRON_SECRET_KEY'
     ]

@@ -13,7 +13,6 @@ Platform web modern untuk penjualan produk digital Pulsa, Paket Data, Token PLN,
 
 ### 2. Dual Payment Gateway (QRIS Otomatis)
 - **Pakasir**: Generator QRIS instan tanpa biaya ribet, webhook otomatis tanpa delay.
-- **PaymentKita**: Gateway alternatif dengan verifikasi callback terenkripsi.
 - **Switcher Gateway 1-Klik**: Kemudahan beralih gateway utama langsung dari dashboard admin.
 - **Deposit Manual E-Wallet**: Fitur transfer manual dengan kode unik dan integrasi pesan WhatsApp direct.
 
@@ -181,7 +180,7 @@ Konfigurasi dapat diatur melalui file `.env` atau langsung diisi melalui form **
 # Flask Security
 SECRET_KEY=isi_dengan_random_hex_64_karakter
 
-# Payment Gateway Aktif ('pakasir' atau 'paymentkita')
+# Payment Gateway Aktif ('dana', 'pakasir', atau 'off')
 ACTIVE_PAYMENT_GATEWAY=pakasir
 
 # Digiflazz H2H

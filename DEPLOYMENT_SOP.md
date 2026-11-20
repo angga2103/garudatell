@@ -63,9 +63,7 @@ DIGI_USER=username_anda
 DIGI_KEY=api_key_production
 DIGI_URL=https://api.digiflazz.com/v1
 
-# Kredensial Payment Gateway PaymentKita (QRIS)
-PAYMENTKITA_MERCHANT_ID=merchant_id_anda
-PAYMENTKITA_SECRET=secret_key_anda
+
 
 # WhatsApp Bot API Endpoint
 WA_BOT_URL=http://127.0.0.1:3000/api/send

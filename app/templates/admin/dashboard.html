@@ -616,7 +616,7 @@
                 </span>
             </div>
             <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 14px;">
-                Pilih status payment gateway utama. Anda dapat memilih <b>DANA In-House (0% MDR Fee)</b> via PayHook HP, <b>Pakasir</b>, <b>PaymentKita</b>, atau <b>Menonaktifkan QRIS</b> agar pelanggan hanya bertransaksi via Saldo Akun.
+                Pilih status payment gateway utama. Anda dapat memilih <b>DANA In-House (0% MDR Fee)</b> via PayHook HP, <b>Pakasir</b>, atau <b>Menonaktifkan QRIS</b> agar pelanggan hanya bertransaksi via Saldo Akun.
             </p>
 
             <form action="{{ url_for('admin.save_config') }}" method="POST">
@@ -647,16 +647,7 @@
                         </div>
                     </label>
 
-                    <!-- OPTION 3: PAYMENTKITA -->
-                    <label class="gateway-switcher-card {% if active_pg == 'paymentkita' %}active-gateway{% endif %}">
-                        <input type="radio" name="active_payment_gateway" value="paymentkita" {% if active_pg == 'paymentkita' %}checked{% endif %} style="accent-color: var(--teal-primary);">
-                        <div>
-                            <div style="font-weight: 800; font-size: 13px; color: #0284c7;"><i class="fas fa-credit-card"></i> PaymentKita</div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Gateway QRIS &amp; Virtual Account (MDR Fee)</div>
-                        </div>
-                    </label>
-
-                    <!-- OPTION 4: NONAKTIFKAN SEMUA GATEWAY -->
+                    <!-- OPTION 3: NONAKTIFKAN SEMUA GATEWAY -->
                     <label class="gateway-switcher-card {% if active_pg in ['off', 'none', 'disabled'] %}active-gateway{% endif %}" style="{% if active_pg in ['off', 'none', 'disabled'] %}border-color: #e11d48; background: #fff1f2;{% endif %}">
                         <input type="radio" name="active_payment_gateway" value="off" {% if active_pg in ['off', 'none', 'disabled'] %}checked{% endif %} style="accent-color: #e11d48;">
                         <div>
@@ -676,7 +667,7 @@
             </form>
         </div>
 
-        <!-- 3 KOLOM KREDENSIAL: DANA IN-HOUSE, PAYMENTKITA & PAKASIR -->
+        <!-- 2 KOLOM KREDENSIAL: DANA IN-HOUSE & PAKASIR -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
             <!-- FORM DANA IN-HOUSE QRIS -->
             <div style="background: white; border: 1.5px solid {% if active_pg in ['dana', 'dana_inhouse', 'inhouse'] %}#0284c7{% else %}var(--border-color){% endif %}; border-radius: 12px; padding: 18px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.04);">
@@ -714,42 +705,6 @@
                         <button type="submit" class="btn-topbar-action" style="background: #0284c7;">
                             <i class="fas fa-save"></i> Simpan DANA QRIS
                         </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- FORM PAYMENTKITA -->
-            <div style="background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 18px;">
-                <form action="{{ url_for('admin.save_config') }}" method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <input type="hidden" name="form_type" value="paymentkita">
-                    <div style="font-size: 13px; font-weight: 800; color: #0284c7; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between;">
-                        <span><i class="fas fa-credit-card"></i> Parameter PaymentKita</span>
-                        {% if active_pg == 'paymentkita' %}
-                        <span class="badge-status-chip chip-info">AKTIF</span>
-                        {% endif %}
-                    </div>
-                    <div class="form-group-modern">
-                        <label>Merchant ID (PAYMENTKITA_MERCHANT_ID)</label>
-                        <input type="text" name="pk_merchant" class="form-control-modern" value="{{ pk_merchant }}" placeholder="Masukkan Merchant ID">
-                    </div>
-                    <div class="form-group-modern">
-                        <label>Secret Key (PAYMENTKITA_SECRET)</label>
-                        <input type="password" name="pk_secret" class="form-control-modern" placeholder="{% if pk_secret %}••••••••••••••••{% else %}Masukkan Secret Key{% endif %}">
-                    </div>
-                    <div style="background: #f8fafc; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 11px; color: #475569;">
-                        <i class="fas fa-link"></i> Callback URL:<br>
-                        <code style="color: #0284c7; font-weight: 800; word-break: break-all;">{{ request.host_url }}trx/callback/paymentkita</code>
-                    </div>
-                    <label style="font-size: 11px; font-weight: 700; color: #475569; display: flex; align-items: center; gap: 6px; cursor: pointer; margin-bottom: 14px;">
-                        <input type="checkbox" name="set_active" value="1" {% if active_pg != 'pakasir' %}checked{% endif %} style="accent-color: #0284c7;">
-                        Jadikan sebagai payment gateway aktif
-                    </label>
-                    <div class="btn-action-group">
-                        <button type="submit" class="btn-topbar-action" style="background: #0284c7;">
-                            <i class="fas fa-save"></i> Simpan PaymentKita
-                        </button>
-                        <a href="{{ url_for('admin.test_connection', tipe='paymentkita') }}" class="btn-action-sm btn-act-blue">Tes</a>
                     </div>
                 </form>
             </div>

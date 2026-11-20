@@ -143,18 +143,14 @@ class TestTransactionSecurityAndEdgeCases(unittest.TestCase):
         db.session.delete(trx_batal)
         db.session.commit()
 
-    def test_03_paymentkita_empty_secret_rejection(self):
-        """Memverifikasi bahwa webhook PaymentKita menolak signature palsu jika secret di env kosong."""
-        with patch.dict(os.environ, {"PAYMENTKITA_MERCHANT_ID": "", "PAYMENTKITA_SECRET": ""}):
-            # Mencoba mengirim POST callback dengan data sembarang
-            res = self.client.post("/trx/callback/paymentkita", json={
-                "ref_id": "TEST-FAKE-ORDER",
-                "amount": "10000",
-                "status": "success",
-                "signature": "d41d8cd98f00b204e9800998ecf8427e" # MD5 kosong
-            })
-            # Wajib ditolak (403 atau 400), TIDAK BOLEH 200!
-            self.assertIn(res.status_code, [400, 403, 404])
+    def test_03_paymentkita_route_removed_returns_404(self):
+        """Memverifikasi bahwa webhook PaymentKita telah dihapus dan merespons 404 Not Found."""
+        res = self.client.post("/trx/callback/paymentkita", json={
+            "ref_id": "TEST-FAKE-ORDER",
+            "amount": "10000",
+            "status": "success"
+        })
+        self.assertEqual(res.status_code, 404)
 
     def test_04_digiflazz_webhook_refunds_qris_on_failure(self):
         """Memverifikasi bahwa webhook Digiflazz merefund transaksi QRIS jika status provider FAILED."""

@@ -10,14 +10,6 @@ admin_provider_bp = Blueprint(
 # Registry skema field untuk berbagai SDK Provider
 PROVIDER_SDK_REGISTRY = {
     "payment": {
-        "PaymentKita": {
-            "driver": "paymentkita",
-            "fields": [
-                {"key": "merchant_id", "label": "Merchant ID", "type": "text", "placeholder": "Contoh: PK12345", "required": True},
-                {"key": "secret", "label": "Secret Key", "type": "password", "placeholder": "Secret API Key", "required": True},
-                {"key": "endpoint", "label": "API Endpoint", "type": "text", "placeholder": "https://paymentkita.id/api", "required": False}
-            ]
-        },
         "Pakasir": {
             "driver": "pakasir",
             "fields": [
