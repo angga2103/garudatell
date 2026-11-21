@@ -808,8 +808,7 @@ def profil():
                 current_user.last_active_at = None
                 current_user.active_device_uuid = None
                 db.session.commit()
-            from flask import session as flask_sess
-            flask_sess.pop('session_token', None)
+            session.pop('session_token', None)
             logout_user()
             flash('Anda telah berhasil keluar.', 'success')
             return redirect(url_for('user.dashboard'))
@@ -916,10 +915,12 @@ def profil():
             from flask import jsonify
             from app.models.user import User
             from flask_login import login_user
-            from app.services.otp_service import verify_otp
+            from app.services.otp_service import verify_otp, get_phone_variants
+            from app.models.otp import OtpCode
+            from werkzeug.security import generate_password_hash
             
-            new_whatsapp = request.form.get('new_whatsapp') or (request.json.get('new_whatsapp') if request.is_json else None)
-            otp_input = request.form.get('otp') or (request.json.get('otp') if request.is_json else None)
+            new_whatsapp = (request.form.get('new_whatsapp') or (request.json.get('new_whatsapp') if request.is_json else None) or '').strip()
+            otp_input = (request.form.get('otp') or (request.json.get('otp') if request.is_json else None) or '').strip()
             
             if not new_whatsapp or not otp_input:
                 return jsonify({'status': 'error', 'message': 'Nomor WhatsApp dan kode OTP wajib diisi.'})
@@ -928,12 +929,36 @@ def profil():
             if not is_valid:
                 return jsonify({'status': 'error', 'message': msg})
                 
-            # Daftar sukses
-            password_hash_final = user_data.get('password_hash')
-            uname = user_data.get('username') or new_whatsapp
+            # Normalisasi nomor WhatsApp (bersihkan karakter non-digit)
+            clean_wa = ''.join(filter(str.isdigit, str(new_whatsapp)))
+            if clean_wa.startswith('628'):
+                norm_wa = '0' + clean_wa[2:]
+            else:
+                norm_wa = clean_wa
 
-            # Cek kode referral upline
-            ref_code = request.form.get('referral_code') or session.get('upline_ref')
+            # Cek apakah nomor sudah terdaftar sebelumnya
+            variants = get_phone_variants(clean_wa)
+            existing_user = User.query.filter(User.phone.in_(variants)).first()
+            if existing_user:
+                login_user(existing_user, remember=True)
+                from app.services.session_service import adopt_session_gracefully
+                adopt_session_gracefully(existing_user, request, session)
+                from app.services.setting_service import get_store_name
+                return jsonify({'status': 'success', 'message': f'Akun Anda sudah terdaftar. Selamat datang di {get_store_name()}!'})
+
+            # Ambil password hash terverifikasi dari data OTP
+            password_hash_final = user_data.get('password_hash')
+            if not password_hash_final:
+                last_otp = OtpCode.query.filter(OtpCode.phone.in_(variants)).order_by(OtpCode.id.desc()).first()
+                if last_otp and last_otp.password_hash:
+                    password_hash_final = last_otp.password_hash
+                else:
+                    password_hash_final = generate_password_hash('GarudaTel123!')
+
+            uname = user_data.get('username') or norm_wa
+
+            # Cek kode referral upline jika ada
+            ref_code = (request.form.get('referral_code') or (request.json.get('referral_code') if request.is_json else None) or session.get('upline_ref') or '').strip()
             upline_id = None
             if ref_code:
                 clean_ref = str(ref_code).strip()
@@ -942,22 +967,29 @@ def profil():
                     upline_id = upline_user.id
                     session.pop('upline_ref', None)
 
-            new_user = User(
-                name=uname,
-                phone=new_whatsapp,
-                password_hash=password_hash_final,
-                role='user',
-                upline_id=upline_id,
-                balance=0.0,
-                is_active=True
-            )
-            db.session.add(new_user)
-            db.session.commit()
-            ensure_user_referral_code(new_user)
-            
-            login_user(new_user, remember=True)
-            from app.services.setting_service import get_store_name
-            return jsonify({'status': 'success', 'message': f'Pendaftaran berhasil! Selamat datang di {get_store_name()}.'})
+            try:
+                new_user = User(
+                    name=uname,
+                    phone=norm_wa,
+                    password_hash=password_hash_final,
+                    role='user',
+                    upline_id=upline_id,
+                    balance=0.0,
+                    is_active=True
+                )
+                db.session.add(new_user)
+                db.session.commit()
+                ensure_user_referral_code(new_user)
+                
+                login_user(new_user, remember=True)
+                from app.services.session_service import adopt_session_gracefully
+                adopt_session_gracefully(new_user, request, session)
+
+                from app.services.setting_service import get_store_name
+                return jsonify({'status': 'success', 'message': f'Pendaftaran berhasil! Selamat datang di {get_store_name()}.'})
+            except Exception as e_save:
+                db.session.rollback()
+                return jsonify({'status': 'error', 'message': f'Gagal mendaftarkan akun: {str(e_save)}'})
 
         # =====================================================================
         # 3. LOGIKA MASUK (LOGIN 2-STEP DENGAN OTP)
@@ -1032,7 +1064,7 @@ def profil():
             })
 
         elif action == 'login_step2':
-            from flask import jsonify, session as flask_sess
+            from flask import jsonify
             import secrets
             from app.models.user import User
             from app.services.otp_service import verify_otp, get_phone_variants
@@ -1068,8 +1100,8 @@ def profil():
             user.active_device_uuid = req_device_uuid or secrets.token_hex(16)
             db.session.commit()
 
-            flask_sess['session_token'] = new_token
-            flask_sess['device_uuid'] = user.active_device_uuid
+            session['session_token'] = new_token
+            session['device_uuid'] = user.active_device_uuid
 
             log_session_event(
                 user_id=user.id,
@@ -1131,7 +1163,7 @@ def profil():
         # 3C. LOGIKA EKSEKUSI PEMINDAHAN MANDIRI DARURAT KE HP BARU
         # =====================================================================
         elif action == 'emergency_switch_device':
-            from flask import jsonify, session as flask_sess
+            from flask import jsonify
             import secrets
             from werkzeug.security import check_password_hash
             from app.models.user import User
@@ -1184,8 +1216,8 @@ def profil():
             user.active_device_uuid = req_device_uuid or secrets.token_hex(16)
             db.session.commit()
 
-            flask_sess['session_token'] = new_token
-            flask_sess['device_uuid'] = user.active_device_uuid
+            session['session_token'] = new_token
+            session['device_uuid'] = user.active_device_uuid
 
             # Catat ke Log Audit Admin
             log_session_event(
@@ -1258,7 +1290,7 @@ def profil():
             })
 
         elif action == 'forgot_password_step2':
-            from flask import jsonify, session
+            from flask import jsonify
             from app.services.otp_service import verify_otp, get_phone_variants
             import secrets
             import time
@@ -1287,7 +1319,7 @@ def profil():
             })
 
         elif action == 'forgot_password_step3':
-            from flask import jsonify, session
+            from flask import jsonify
             from app.models.user import User
             from app.services.otp_service import get_phone_variants
             from flask_login import login_user
