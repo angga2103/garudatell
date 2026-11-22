@@ -475,9 +475,9 @@ def create_app(test_config=None):
                 flash('Sesi Anda telah berakhir setelah 23 jam tidak aktif. Silakan masuk kembali.', 'info')
                 return redirect('/profil')
 
-            # 4. THROTTLED TIMESTAMP UPDATE (Update last_active_at maksimal 1x per 60 detik)
+            # 4. THROTTLED TIMESTAMP UPDATE (Update last_active_at maksimal 1x per 300 detik / 5 menit untuk cegah lock contention)
             now = datetime.utcnow()
-            if not current_user.last_active_at or (now - current_user.last_active_at).total_seconds() > 60:
+            if not current_user.last_active_at or (now - current_user.last_active_at).total_seconds() > 300:
                 current_user.last_active_at = now
                 try:
                     db.session.commit()

@@ -20,16 +20,12 @@
     <!-- Resource Hints & Preconnect untuk Akselerasi Aset Eksternal -->
     <link rel="dns-prefetch" href="//fonts.googleapis.com">
     <link rel="dns-prefetch" href="//fonts.gstatic.com">
-    <link rel="dns-prefetch" href="//cdnjs.cloudflare.com">
-    <link rel="dns-prefetch" href="//cdn.jsdelivr.net">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-    <!-- SweetAlert2 11 Synchronous Loaded in Head for Universal Dialog & Toast -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 11 Local Cached for Instant Dialog & Zero-Latency Toast -->
+    <script src="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <script>
         window.isIpayNative = {{ 'true' if is_native_app else 'false' }};
     </script>
@@ -1475,7 +1471,7 @@
         // 1. Registrasi Service Worker PWA
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js?v=1.5.0', { scope: '/' })
+                navigator.serviceWorker.register('/sw.js?v=1.6.0', { scope: '/' })
                     .then(function(reg) {
                         console.log('[PWA] Service Worker aktif di scope:', reg.scope);
                     })

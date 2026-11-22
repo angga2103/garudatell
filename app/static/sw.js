@@ -8,7 +8,7 @@
  * 3. Transaksi Finansial, Saldo, Callback, dan Admin -> NETWORK-ONLY (Keamanan 100% Bebas Stale Data)
  */
 
-const CACHE_NAME = 'ipay-pwa-v1.5.0';
+const CACHE_NAME = 'ipay-pwa-v1.6.0';
 
 // Aset Inti yang di-precache saat instalasi
 const PRECACHE_ASSETS = [
@@ -20,7 +20,11 @@ const PRECACHE_ASSETS = [
   '/static/img/icons/icon-maskable-192x192.png',
   '/static/img/icons/apple-touch-icon.png',
   '/static/img/icons/icon.svg',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+  '/static/vendor/fontawesome/css/all.min.css',
+  '/static/vendor/fontawesome/webfonts/fa-solid-900.woff2',
+  '/static/vendor/fontawesome/webfonts/fa-regular-400.woff2',
+  '/static/vendor/fontawesome/webfonts/fa-brands-400.woff2',
+  '/static/vendor/sweetalert2/sweetalert2.all.min.js',
   'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap'
 ];
 
@@ -90,34 +94,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // C. Halaman Navigasi HTML: Network-First dengan Fallback ke Offline Page
+  // C. Halaman Navigasi HTML: Network-First dengan Timeout Fallback ke Cache (Satset Anti-Blank)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          // Jika respons sukses, update cache halaman ini di background
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
+      (async () => {
+        try {
+          // Siapkan controller timeout 2.5 detik untuk cegah layar putih saat jaringan lambat / VPN
+          const timeoutController = new AbortController();
+          const timeoutId = setTimeout(() => timeoutController.abort(), 2500);
+
+          try {
+            const networkResponse = await fetch(request, { signal: timeoutController.signal });
+            clearTimeout(timeoutId);
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            }
+            return networkResponse;
+          } catch (fetchErr) {
+            clearTimeout(timeoutId);
+            // Jika jaringan lambat (>2.5s) atau offline, ambil dari cache lokal agar langsung terbuka
+            const cachedResponse = await caches.match(request);
+            if (cachedResponse) {
+              return cachedResponse;
+            }
+            // Jika belum pernah di-cache, coba fetch ulang tanpa batas timeout
+            const fallbackResp = await fetch(request);
+            return fallbackResp;
           }
-          return networkResponse;
-        })
-        .catch(async () => {
-          // Jaringan terputus / offline:
-          // 1. Coba cari di cache halaman yang sebelumnya pernah dibuka
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          // 2. Jika tidak ada di cache, tampilkan halaman offline resmi
+        } catch (err) {
           const offlinePage = await caches.match('/offline');
           return offlinePage || new Response(
             '<h1>Koneksi Terputus</h1><p>Silakan periksa koneksi internet Anda dan muat ulang halaman.</p>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
           );
-        })
+        }
+      })()
     );
     return;
   }
