@@ -130,13 +130,18 @@ if ! apt-get update -y; then
     echo -e "${BLUE}[*] Sistem terdeteksi: $OS_ID ($OS_CODENAME)${NC}"
 
     if [ "$OS_ID" = "ubuntu" ]; then
-        echo -e "${BLUE}[*] Membangun ulang /etc/apt/sources.list bersih menggunakan archive.ubuntu.com...${NC}"
-        cat <<EOF > /etc/apt/sources.list
+        if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            echo -e "${BLUE}[*] Memperbaiki mirror lokal pada /etc/apt/sources.list.d/ubuntu.sources...${NC}"
+            sed -i 's/cermin\.rumahweb\.id/archive.ubuntu.com/g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+        else
+            echo -e "${BLUE}[*] Membangun ulang /etc/apt/sources.list bersih menggunakan archive.ubuntu.com...${NC}"
+            cat <<EOF > /etc/apt/sources.list
 deb http://archive.ubuntu.com/ubuntu/ ${OS_CODENAME} main restricted universe multiverse
 deb http://archive.ubuntu.com/ubuntu/ ${OS_CODENAME}-updates main restricted universe multiverse
 deb http://archive.ubuntu.com/ubuntu/ ${OS_CODENAME}-backports main restricted universe multiverse
 deb http://security.ubuntu.com/ubuntu/ ${OS_CODENAME}-security main restricted universe multiverse
 EOF
+        fi
         # Hapus daftar cache yang korup
         rm -rf /var/lib/apt/lists/*
         
@@ -220,6 +225,26 @@ else
     echo -e "${GREEN}[✔] File .env yang sudah ada dipertahankan.${NC}"
 fi
 
+# Pastikan CRON_SECRET_KEY dan WA_BOT_SECRET_TOKEN terisi unik (cegah akses loopback port 3000 dari user VPN lokal)
+if ! grep -q "^CRON_SECRET_KEY=.\+" .env 2>/dev/null; then
+    RANDOM_CRON=$(python3 -c "import secrets; print(secrets.token_hex(16))")
+    if grep -q "^CRON_SECRET_KEY=" .env 2>/dev/null; then
+        sed -i "s/^CRON_SECRET_KEY=.*/CRON_SECRET_KEY=$RANDOM_CRON/" .env
+    else
+        echo "CRON_SECRET_KEY=$RANDOM_CRON" >> .env
+    fi
+fi
+if ! grep -q "^WA_BOT_SECRET_TOKEN=.\+" .env 2>/dev/null; then
+    RANDOM_WA_TOK=$(python3 -c "import secrets; print(secrets.token_hex(16))")
+    if grep -q "^WA_BOT_SECRET_TOKEN=" .env 2>/dev/null; then
+        sed -i "s/^WA_BOT_SECRET_TOKEN=.*/WA_BOT_SECRET_TOKEN=$RANDOM_WA_TOK/" .env
+    else
+        echo "WA_BOT_SECRET_TOKEN=$RANDOM_WA_TOK" >> .env
+    fi
+    echo -e "${GREEN}[✔] WA_BOT_SECRET_TOKEN unik ditambahkan untuk mengamankan port 3000.${NC}"
+fi
+chmod 600 .env 2>/dev/null || true
+
 # 6. Inisialisasi Database SQLite & Akun Default Admin
 echo ""
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
@@ -227,19 +252,26 @@ echo -e "${YELLOW}${BOLD}  TAHAP 5: INISIALISASI DATABASE & AKUN ADMIN DEFAULT  
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 ./venv/bin/python tools/init_app.py
 
-# Set hak akses kepemilikan folder
+# Set hak akses kepemilikan folder (hindari 777 pada storage agar aman di VPS co-hosted)
 chown -R "$CURRENT_USER:$CURRENT_USER" "$PROJECT_DIR"
 chmod -R 755 "$PROJECT_DIR"
-chmod -R 777 "$PROJECT_DIR/storage" 2>/dev/null || true
+chmod -R 755 "$PROJECT_DIR/storage" 2>/dev/null || true
+chmod 600 "$PROJECT_DIR/.env" 2>/dev/null || true
 
-# 7. Pembuatan Systemd Service untuk Aplikasi Web (Gunicorn)
+# 7. Pembuatan Systemd Service untuk Aplikasi Web (Gunicorn adaptif terhadap RAM)
 echo ""
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${YELLOW}${BOLD}  TAHAP 6: REGISTRASI SYSTEMD SERVICE                            ${NC}"
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 
+TOTAL_RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 1024)
+GUNICORN_WORKERS=3
+if [ "${TOTAL_RAM_MB:-1024}" -le 1536 ]; then
+    GUNICORN_WORKERS=2
+fi
+
 GUNICORN_SERVICE_FILE="/etc/systemd/system/garudatel.service"
-echo -e "${BLUE}[*] Menulis konfigurasi service $GUNICORN_SERVICE_FILE...${NC}"
+echo -e "${BLUE}[*] Menulis konfigurasi service $GUNICORN_SERVICE_FILE (RAM: ${TOTAL_RAM_MB}MB -> ${GUNICORN_WORKERS} workers x 2 gthread)...${NC}"
 
 cat <<EOF > "$GUNICORN_SERVICE_FILE"
 [Unit]
@@ -250,7 +282,7 @@ After=network.target
 User=$CURRENT_USER
 WorkingDirectory=$PROJECT_DIR
 Environment="PATH=$PROJECT_DIR/venv/bin"
-ExecStart=$PROJECT_DIR/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:5000 --timeout 120 --access-logfile $PROJECT_DIR/storage/logs/access.log --error-logfile $PROJECT_DIR/storage/logs/error.log run:app
+ExecStart=$PROJECT_DIR/venv/bin/gunicorn --workers ${GUNICORN_WORKERS} --worker-class gthread --threads 2 --max-requests 1000 --max-requests-jitter 100 --bind 127.0.0.1:5000 --timeout 120 --access-logfile $PROJECT_DIR/storage/logs/access.log --error-logfile $PROJECT_DIR/storage/logs/error.log run:app
 Restart=always
 RestartSec=5
 
@@ -320,7 +352,7 @@ if [ -f "$PROJECT_DIR/wa_bot/setup_pm2.sh" ]; then
         fi
         cd "$PROJECT_DIR/wa_bot"
         npm install --omit=dev || true
-        pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 || true
+        pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320" || true
         pm2 save || true
         cd "$PROJECT_DIR"
     }

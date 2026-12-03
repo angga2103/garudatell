@@ -50,7 +50,8 @@ function loadEnvConfig() {
     }
     return {
         telegramToken: process.env.BOT_ADMIN_TOKEN || config.BOT_ADMIN_TOKEN || '',
-        telegramChatId: process.env.BOT_ADMIN_CHAT_ID || config.BOT_ADMIN_CHAT_ID || ''
+        telegramChatId: process.env.BOT_ADMIN_CHAT_ID || config.BOT_ADMIN_CHAT_ID || '',
+        waSecretToken: process.env.WA_BOT_SECRET_TOKEN || config.WA_BOT_SECRET_TOKEN || ''
     };
 }
 
@@ -379,7 +380,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // Middleware Validasi Token Internal (Cegah Injeksi Pesan & Unauthorized Access Port 3000)
-const WA_SECRET_TOKEN = (process.env.WA_BOT_SECRET_TOKEN || '').trim();
+const WA_SECRET_TOKEN = (process.env.WA_BOT_SECRET_TOKEN || envConfig.waSecretToken || '').trim();
 
 function requireInternalAuth(req, res, next) {
     if (!WA_SECRET_TOKEN) {

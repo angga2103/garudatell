@@ -2430,7 +2430,7 @@ def _ensure_wa_bot_running():
 
             res = subprocess.run([pm2_bin, 'restart', 'garudatel-wa-bot'], cwd=wa_bot_dir, capture_output=True, text=True, env=pm2_env, timeout=12)
             if res.returncode != 0:
-                res = subprocess.run([pm2_bin, 'start', 'server_bot.js', '--name', 'garudatel-wa-bot', '--restart-delay=3000'], cwd=wa_bot_dir, capture_output=True, text=True, env=pm2_env, timeout=12)
+                res = subprocess.run([pm2_bin, 'start', 'server_bot.js', '--name', 'garudatel-wa-bot', '--restart-delay=3000', '--node-args=--max-old-space-size=320'], cwd=wa_bot_dir, capture_output=True, text=True, env=pm2_env, timeout=12)
                 if res.returncode == 0:
                     subprocess.run([pm2_bin, 'save'], cwd=wa_bot_dir, capture_output=True, text=True, env=pm2_env, timeout=5)
                     start_method = "pm2"
@@ -2447,9 +2447,9 @@ def _ensure_wa_bot_running():
         try:
             with open(log_file, 'a', encoding='utf-8') as out_f:
                 if sys.platform == 'win32':
-                    subprocess.Popen([node_bin, 'server_bot.js'], cwd=wa_bot_dir, stdout=out_f, stderr=out_f, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS)
+                    subprocess.Popen([node_bin, '--max-old-space-size=320', 'server_bot.js'], cwd=wa_bot_dir, stdout=out_f, stderr=out_f, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS)
                 else:
-                    subprocess.Popen([node_bin, 'server_bot.js'], cwd=wa_bot_dir, stdout=out_f, stderr=out_f, start_new_session=True)
+                    subprocess.Popen([node_bin, '--max-old-space-size=320', 'server_bot.js'], cwd=wa_bot_dir, stdout=out_f, stderr=out_f, start_new_session=True)
             start_method = "direct node"
         except Exception as e:
             current_app.logger.warning(f"Direct node start failed: {e}")

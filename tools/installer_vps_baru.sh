@@ -129,7 +129,7 @@ if [ -d "$TARGET_DIR/wa_bot" ]; then
     cd "$TARGET_DIR/wa_bot"
     npm install --omit=dev --quiet || true
     pm2 delete garudatel-wa-bot 2>/dev/null || true
-    pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 || true
+    pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320" || true
     pm2 save || true
     cd "$TARGET_DIR"
     echo -e "${GREEN}[✔] Mesin WhatsApp aktif di background (PM2).${NC}"
@@ -171,11 +171,24 @@ else
     echo -e "${GREEN}[✔] File .env dari snapshot cadangan dipertahankan.${NC}"
 fi
 
-# Pastikan CRON_SECRET_KEY tersedia di .env
-if [ -f "$TARGET_DIR/.env" ] && ! grep -q "CRON_SECRET_KEY" "$TARGET_DIR/.env" 2>/dev/null; then
+# Pastikan CRON_SECRET_KEY & WA_BOT_SECRET_TOKEN tersedia di .env
+if [ -f "$TARGET_DIR/.env" ] && ! grep -q "^CRON_SECRET_KEY=.\+" "$TARGET_DIR/.env" 2>/dev/null; then
     CRON_KEY=$(python3 -c "import secrets; print(secrets.token_hex(16))")
-    echo "CRON_SECRET_KEY=$CRON_KEY" >> "$TARGET_DIR/.env"
+    if grep -q "^CRON_SECRET_KEY=" "$TARGET_DIR/.env" 2>/dev/null; then
+        sed -i "s/^CRON_SECRET_KEY=.*/CRON_SECRET_KEY=$CRON_KEY/" "$TARGET_DIR/.env"
+    else
+        echo "CRON_SECRET_KEY=$CRON_KEY" >> "$TARGET_DIR/.env"
+    fi
     echo -e "${GREEN}[✔] Token CRON_SECRET_KEY otomatis digenerate ke .env.${NC}"
+fi
+if [ -f "$TARGET_DIR/.env" ] && ! grep -q "^WA_BOT_SECRET_TOKEN=.\+" "$TARGET_DIR/.env" 2>/dev/null; then
+    WA_TOK=$(python3 -c "import secrets; print(secrets.token_hex(16))")
+    if grep -q "^WA_BOT_SECRET_TOKEN=" "$TARGET_DIR/.env" 2>/dev/null; then
+        sed -i "s/^WA_BOT_SECRET_TOKEN=.*/WA_BOT_SECRET_TOKEN=$WA_TOK/" "$TARGET_DIR/.env"
+    else
+        echo "WA_BOT_SECRET_TOKEN=$WA_TOK" >> "$TARGET_DIR/.env"
+    fi
+    echo -e "${GREEN}[✔] Token WA_BOT_SECRET_TOKEN otomatis digenerate ke .env.${NC}"
 fi
 
 # Pastikan database SQLite bersih dan terindeks
@@ -189,15 +202,22 @@ else
     ./venv/bin/python tools/migrate_tier_and_downline.py 2>/dev/null || true
 fi
 
-# Perbaiki permission
+# Perbaiki permission (hindari 777 pada storage agar aman di VPS co-hosted)
 chmod -R 755 "$TARGET_DIR"
-chmod -R 777 "$TARGET_DIR/storage" 2>/dev/null || true
+chmod -R 755 "$TARGET_DIR/storage" 2>/dev/null || true
+chmod 600 "$TARGET_DIR/.env" 2>/dev/null || true
 
 # 6. Pendaftaran Systemd Service (Web Server & Telegram Bot Admin)
 echo ""
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${YELLOW}${BOLD}  TAHAP 5: PENDAFTARAN & AKTIVASI SYSTEMD SERVICE                ${NC}"
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+
+TOTAL_RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 1024)
+GUNICORN_WORKERS=3
+if [ "${TOTAL_RAM_MB:-1024}" -le 1536 ]; then
+    GUNICORN_WORKERS=2
+fi
 
 # Web Service
 cat <<EOF > /etc/systemd/system/garudatel.service
@@ -209,7 +229,7 @@ After=network.target
 User=root
 WorkingDirectory=$TARGET_DIR
 Environment="PATH=$TARGET_DIR/venv/bin"
-ExecStart=$TARGET_DIR/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:5000 --timeout 120 --access-logfile $TARGET_DIR/storage/logs/access.log --error-logfile $TARGET_DIR/storage/logs/error.log run:app
+ExecStart=$TARGET_DIR/venv/bin/gunicorn --workers ${GUNICORN_WORKERS} --worker-class gthread --threads 2 --max-requests 1000 --max-requests-jitter 100 --bind 127.0.0.1:5000 --timeout 120 --access-logfile $TARGET_DIR/storage/logs/access.log --error-logfile $TARGET_DIR/storage/logs/error.log run:app
 Restart=always
 RestartSec=5
 
@@ -244,10 +264,12 @@ systemctl restart garudatel-bot-admin.service
 
 echo -e "${GREEN}[✔] Service garudatel.service & garudatel-bot-admin.service AKTIF.${NC}"
 
-# Setup Nginx Reverse Proxy (Otomatis port 80/443 -> 5000)
+# Setup Nginx Reverse Proxy hanya jika port 80/443 tidak dipakai Xray/VPN SATSET
 if command -v nginx >/dev/null 2>&1; then
-    echo -e "${BLUE}[*] Mengonfigurasi Nginx Reverse Proxy...${NC}"
-    if [ -f "$TARGET_DIR/deployment/nginx_garudatel.conf" ]; then
+    if [ -f /etc/nginx/conf.d/xray.conf ] || ss -lptn 'sport = :80 or sport = :443' 2>/dev/null | grep -q nginx; then
+        echo -e "${YELLOW}[i] Terdeteksi Nginx/Xray VPN aktif di port 80/443. Melewati konfigurasi Nginx agar tidak bentrok (gunakan Cloudflare Tunnel).${NC}"
+    elif [ -f "$TARGET_DIR/deployment/nginx_garudatel.conf" ]; then
+        echo -e "${BLUE}[*] Mengonfigurasi Nginx Reverse Proxy...${NC}"
         cp "$TARGET_DIR/deployment/nginx_garudatel.conf" /etc/nginx/sites-available/garudatel
         ln -sf /etc/nginx/sites-available/garudatel /etc/nginx/sites-enabled/garudatel
         rm -f /etc/nginx/sites-enabled/default

@@ -20,7 +20,11 @@ Group=root
 WorkingDirectory=/var/www/garudatel
 Environment="PATH=/var/www/garudatel/venv/bin"
 ExecStart=/var/www/garudatel/venv/bin/gunicorn \
-    --workers 3 \
+    --workers 2 \
+    --worker-class gthread \
+    --threads 2 \
+    --max-requests 1000 \
+    --max-requests-jitter 100 \
     --bind 127.0.0.1:5000 \
     --timeout 120 \
     --log-level info \

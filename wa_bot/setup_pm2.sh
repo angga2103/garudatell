@@ -52,9 +52,9 @@ fi
 echo "[*] Membersihkan instance lama..."
 pm2 delete garudatel-wa-bot 2>/dev/null || true
 
-# 6. Jalankan server_bot.js dengan PM2
+# 6. Jalankan server_bot.js dengan PM2 (dengan batas heap 320MB agar aman di VPS 1GB RAM)
 echo "[*] Menjalankan server_bot.js via PM2..."
-pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000
+pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320"
 pm2 save
 # Konfigurasi auto-start PM2 saat VPS reboot
 echo "[*] Mengonfigurasi auto-startup PM2 saat reboot sistem..."

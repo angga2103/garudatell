@@ -648,7 +648,7 @@ menu_wa_bot() {
             3)
                 echo ""
                 echo -e "${BLUE}[*] Merestart mesin WhatsApp Bot di PM2...${NC}"
-                pm2 restart garudatel-wa-bot || (cd "$PROJECT_DIR/wa_bot" && pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000)
+                pm2 restart garudatel-wa-bot || (cd "$PROJECT_DIR/wa_bot" && pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320")
                 sleep 2
                 echo -e "${GREEN}[✔] Perintah restart selesai.${NC}"
                 pause
@@ -657,7 +657,12 @@ menu_wa_bot() {
                 echo ""
                 read -p "Yakin ingin menghapus sesi WhatsApp? Anda harus pairing ulang! (y/n): " ans
                 if [[ "$ans" =~ ^[Yy]$ ]]; then
-                    curl -s -X POST http://127.0.0.1:3000/api/reset >/dev/null 2>&1 || (rm -rf "$PROJECT_DIR/wa_bot/auth_info_baileys" && pm2 restart garudatel-wa-bot)
+                    WA_TOK=$(grep "^WA_BOT_SECRET_TOKEN=" "$PROJECT_DIR/.env" 2>/dev/null | cut -d '=' -f2- | tr -d '"' | tr -d "'" | tr -d ' \r')
+                    if [ -n "$WA_TOK" ]; then
+                        curl -sf -X POST http://127.0.0.1:3000/api/reset -H "X-Internal-Token: $WA_TOK" >/dev/null 2>&1 || (rm -rf "$PROJECT_DIR/wa_bot/auth_info_baileys" && pm2 restart garudatel-wa-bot)
+                    else
+                        curl -sf -X POST http://127.0.0.1:3000/api/reset >/dev/null 2>&1 || (rm -rf "$PROJECT_DIR/wa_bot/auth_info_baileys" && pm2 restart garudatel-wa-bot)
+                    fi
                     echo -e "${GREEN}[✔] Sesi auth berhasil dibersihkan.${NC}"
                 fi
                 pause
@@ -734,7 +739,7 @@ menu_check_update() {
                 echo -e "${BLUE}[5/5] Memeriksa dependensi & merestart mesin WhatsApp Bot (PM2)...${NC}"
                 cd "$PROJECT_DIR/wa_bot"
                 npm install --omit=dev --quiet 2>/dev/null || true
-                pm2 restart garudatel-wa-bot 2>/dev/null || pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 2>/dev/null || true
+                pm2 restart garudatel-wa-bot 2>/dev/null || pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320" 2>/dev/null || true
                 cd "$PROJECT_DIR"
             fi
 

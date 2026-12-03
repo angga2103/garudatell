@@ -15,7 +15,7 @@ rm -rf auth_info_baileys
 
 # 3. Nyalakan kembali PM2
 echo "[*] Menyalakan ulang PM2..."
-pm2 restart garudatel-wa-bot 2>/dev/null || pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000
+pm2 restart garudatel-wa-bot 2>/dev/null || pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320"
 pm2 save
 
 echo "============================================================"

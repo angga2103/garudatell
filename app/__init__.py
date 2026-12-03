@@ -31,8 +31,8 @@ def create_app(test_config=None):
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'garudatel.db')
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        'pool_size': 30,
-        'max_overflow': 50,
+        'pool_size': 10,
+        'max_overflow': 20,
         'pool_timeout': 30,
         'pool_recycle': 1800
     }
