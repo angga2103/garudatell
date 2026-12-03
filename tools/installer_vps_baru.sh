@@ -107,6 +107,34 @@ fi
 
 echo -e "${GREEN}[✔] Dependensi OS berhasil disiapkan & prioritas IPv4 aktif.${NC}"
 
+# 2B. Sinkronisasi Metadata Git Resmi (Tanpa Menimpa Database, .env, atau Uploads)
+if [ ! -d "$TARGET_DIR/.git" ] && command -v git >/dev/null 2>&1; then
+    echo ""
+    echo -e "${BLUE}[*] Menghubungkan direktori dengan repositori Git resmi (agar menu [9] Git Update aktif)...${NC}"
+    cd "$TARGET_DIR"
+    git init 2>/dev/null || true
+    git config core.filemode false 2>/dev/null || true
+    git branch -M main 2>/dev/null || true
+    git remote remove origin 2>/dev/null || true
+    git remote add origin https://github.com/angga2103/garudatell.git
+
+    BACKUP_COMMIT=""
+    if [ -f "$TARGET_DIR/.git_commit" ]; then
+        BACKUP_COMMIT=$(tr -d '\r\n ' < "$TARGET_DIR/.git_commit")
+    fi
+
+    if git fetch --depth=20 origin main 2>/dev/null; then
+        if [ -n "$BACKUP_COMMIT" ] && git cat-file -e "${BACKUP_COMMIT}^{commit}" 2>/dev/null; then
+            git reset --mixed "$BACKUP_COMMIT" >/dev/null 2>&1 || git reset --mixed origin/main >/dev/null 2>&1
+        else
+            git reset --mixed origin/main >/dev/null 2>&1
+        fi
+        echo -e "${GREEN}[✔] Metadata Git terhubung ke origin/main (Database, .env, & uploads tetap aman 100%).${NC}"
+    else
+        echo -e "${YELLOW}[!] Gagal mengambil metadata GitHub (cek koneksi internet). Anda bisa mengulangnya nanti.${NC}"
+    fi
+fi
+
 # 3. Setup Node.js & PM2 untuk Mesin WhatsApp
 echo ""
 echo -e "${YELLOW}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
@@ -130,6 +158,7 @@ if [ -d "$TARGET_DIR/wa_bot" ]; then
     npm install --omit=dev --quiet || true
     pm2 delete garudatel-wa-bot 2>/dev/null || true
     pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 --node-args="--max-old-space-size=320" || true
+    pm2 startup systemd -u root --hp /root >/dev/null 2>&1 || pm2 startup >/dev/null 2>&1 || true
     pm2 save || true
     cd "$TARGET_DIR"
     echo -e "${GREEN}[✔] Mesin WhatsApp aktif di background (PM2).${NC}"

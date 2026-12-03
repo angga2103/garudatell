@@ -15,6 +15,7 @@ import os
 import sys
 import shutil
 import sqlite3
+import subprocess
 import zipfile
 import json
 import logging
@@ -168,6 +169,21 @@ class BackupEngine:
                     f_path = os.path.join(self.base_dir, r_file)
                     if os.path.exists(f_path):
                         zipf.write(f_path, f"{prefix_in_zip}/{r_file}")
+
+                # G. Simpan hash commit Git aktif (.git_commit) agar installer VPS baru bisa menyinkronkan metadata Git tanpa membawa folder .git (300+ MB)
+                try:
+                    git_dir = os.path.join(self.base_dir, ".git")
+                    if os.path.exists(git_dir):
+                        commit_hash = subprocess.check_output(
+                            ["git", "rev-parse", "HEAD"],
+                            cwd=self.base_dir,
+                            stderr=subprocess.DEVNULL,
+                            timeout=5,
+                        ).decode("utf-8").strip()
+                        if commit_hash:
+                            zipf.writestr(f"{prefix_in_zip}/.git_commit", commit_hash + "\n")
+                except Exception:
+                    pass
 
             # 3. Pindahkan file ke latest_backup.zip (Atomic replace)
             if os.path.exists(self.latest_backup_zip):

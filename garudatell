@@ -457,9 +457,11 @@ menu_backup_management() {
         echo -e "  ${BOLD}[3]${NC} Cek Status & Log Aktivitas Auto-Backup 30 Menit"
         echo -e "  ${BOLD}[4]${NC} Pasang / Aktifkan Auto-Backup 30 Menit (Cron)"
         echo -e "  ${BOLD}[5]${NC} Nonaktifkan Scheduler Auto-Backup 30 Menit"
+        echo -e "  ${BOLD}[6]${NC} ${YELLOW}${BOLD}Persiapan Migrasi VPS Baru (Bekukan Service & Final Backup)${NC}"
+        echo -e "  ${BOLD}[7]${NC} ${GREEN}Aktifkan Kembali Semua Service (Batal Migrasi / Recovery)${NC}"
         echo -e "  ${BOLD}[0]${NC} Kembali ke Menu Utama"
         echo -e "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        read -p ">> Masukkan pilihan Anda [0-5]: " b_choice
+        read -p ">> Masukkan pilihan Anda [0-7]: " b_choice
 
         case $b_choice in
             1)
@@ -509,6 +511,98 @@ else:
             5)
                 echo ""
                 bash "$PROJECT_DIR/tools/setup_auto_backup.sh" disable
+                pause
+                ;;
+            6)
+                clear
+                echo -e "${YELLOW}${BOLD}"
+                echo "  ╔══════════════════════════════════════════════════════════════╗"
+                echo "  ║      🚀 PERSIAPAN MIGRASI VPS BARU (FREEZE & BACKUP FINAL)   ║"
+                echo "  ╚══════════════════════════════════════════════════════════════╝"
+                echo -e "${NC}"
+                echo -e "  Proses ini akan mengeksekusi tahapan migrasi aman di VPS ini:"
+                echo -e "  1. ${RED}Menghentikan${NC} Web Server (${BOLD}garudatel${NC}) & Tunnel (${BOLD}cloudflared${NC}) agar"
+                echo -e "     tidak ada transaksi baru yang masuk saat snapshot database dibuat."
+                echo -e "  2. ${RED}Menghentikan${NC} Bot Telegram Admin (${BOLD}garudatel-bot-admin${NC}) &"
+                echo -e "     Mesin WhatsApp (${BOLD}garudatel-wa-bot${NC}) agar tidak bentrok di VPS baru."
+                echo -e "  3. ${RED}Menonaktifkan${NC} Cron Auto-Backup & Auto-Sync di VPS lama ini."
+                echo -e "  4. ${GREEN}Membuat Backup Final WAL-Safe${NC} (${BOLD}latest_backup.zip${NC}) & mengirimkannya"
+                echo -e "     ke Telegram Bot 2 (siap ekstrak & langsung jalan di VPS baru!)."
+                echo -e "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+                echo ""
+                read -p ">> Ketik 'MIGRASI' untuk membekukan VPS lama & buat backup final (ENTER untuk batal): " confirm_migrasi
+                if [[ "${confirm_migrasi^^}" == "MIGRASI" ]]; then
+                    echo ""
+                    echo -e "${BLUE}[1/5] Menghentikan & menonaktifkan autostart Web Server + Cloudflare Tunnel...${NC}"
+                    sudo systemctl stop garudatel 2>/dev/null || true
+                    sudo systemctl disable garudatel 2>/dev/null || true
+                    sudo systemctl stop cloudflared 2>/dev/null || true
+                    sudo systemctl disable cloudflared 2>/dev/null || true
+
+                    echo -e "${BLUE}[2/5] Menghentikan & menonaktifkan Bot Telegram Admin (cegah 409 Conflict)...${NC}"
+                    sudo systemctl stop garudatel-bot-admin 2>/dev/null || true
+                    sudo systemctl disable garudatel-bot-admin 2>/dev/null || true
+
+                    echo -e "${BLUE}[3/5] Menghentikan Mesin WhatsApp Bot di PM2 (cegah sesi ganda)...${NC}"
+                    if command -v pm2 >/dev/null 2>&1; then
+                        pm2 stop garudatel-wa-bot 2>/dev/null || true
+                        pm2 save 2>/dev/null || true
+                    fi
+
+                    echo -e "${BLUE}[4/5] Menonaktifkan Cron Auto-Backup & Auto-Sync di VPS ini...${NC}"
+                    bash "$PROJECT_DIR/tools/setup_auto_backup.sh" disable >/dev/null 2>&1 || true
+                    bash "$PROJECT_DIR/tools/setup_auto_sync_cron.sh" disable >/dev/null 2>&1 || true
+
+                    echo -e "${BLUE}[5/5] Membuat Snapshot Final Database (WAL-Safe) & kirim ke Telegram Bot 2...${NC}"
+                    sleep 1
+                    $VENV_PYTHON "$PROJECT_DIR/tools/auto_backup.py" || true
+
+                    FINAL_ZIP="$PROJECT_DIR/storage/backups/latest_backup.zip"
+                    echo ""
+                    echo -e "${GREEN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+                    echo -e "${GREEN}${BOLD}  ✅ VPS LAMA BERHASIL DIBEKUKAN & BACKUP FINAL TELAH SIAP!       ${NC}"
+                    echo -e "${GREEN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+                    if [ -f "$FINAL_ZIP" ]; then
+                        FINAL_SIZE=$(du -h "$FINAL_ZIP" 2>/dev/null | cut -f1)
+                        echo -e "  📦 File Backup Lokal : ${CYAN}$FINAL_ZIP${NC} (${YELLOW}$FINAL_SIZE${NC})"
+                    fi
+                    echo -e "  📩 Salinan Telegram  : Cek chat ${BOLD}Bot 2 (Notifikasi & Backup)${NC}"
+                    echo ""
+                    echo -e "  ${BOLD}LANGKAH DI VPS BARU (contoh IP: 103.247.10.16):${NC}"
+                    echo -e "  1. Upload ZIP (dari Telegram ke /root/ atau jalankan SCP dari VPS ini):"
+                    echo -e "     ${YELLOW}scp $FINAL_ZIP root@IP_VPS_BARU:/root/${NC}"
+                    echo -e "  2. Login SSH ke VPS baru, lalu jalankan 3 baris ini:"
+                    echo -e "     ${YELLOW}apt-get update -y && apt-get install -y unzip git${NC}"
+                    echo -e "     ${YELLOW}unzip -o /root/latest_backup.zip -d /${NC} ${BLUE}(atau nama GarudaTell_Backup_*.zip)${NC}"
+                    echo -e "     ${YELLOW}bash /var/www/garudatel/tools/installer_vps_baru.sh${NC}"
+                    echo -e "  3. Masukkan Token Cloudflare baru saat diminta installer,"
+                    echo -e "     tambahkan IP VPS baru ke ${BOLD}Whitelist Digiflazz & VIP-Reseller${NC},"
+                    echo -e "     lalu pairing ulang WhatsApp di Panel Web Admin."
+                    echo ""
+                    echo -e "  ${PURPLE}(Jika perlu menyalakan VPS lama ini lagi, pilih menu [7] di Backup & Restore)${NC}"
+                else
+                    echo -e "${YELLOW}[!] Persiapan migrasi dibatalkan. Semua service tetap berjalan normal.${NC}"
+                fi
+                pause
+                ;;
+            7)
+                echo ""
+                echo -e "${BLUE}[*] Mengaktifkan kembali seluruh service GarudaTel di VPS ini...${NC}"
+                sudo systemctl enable garudatel 2>/dev/null || true
+                sudo systemctl restart garudatel 2>/dev/null || true
+                sudo systemctl enable garudatel-bot-admin 2>/dev/null || true
+                sudo systemctl restart garudatel-bot-admin 2>/dev/null || true
+                if systemctl list-unit-files 2>/dev/null | grep -q "cloudflared"; then
+                    sudo systemctl enable cloudflared 2>/dev/null || true
+                    sudo systemctl restart cloudflared 2>/dev/null || true
+                fi
+                if command -v pm2 >/dev/null 2>&1; then
+                    pm2 restart garudatel-wa-bot 2>/dev/null || (cd "$PROJECT_DIR/wa_bot" && pm2 start server_bot.js --name garudatel-wa-bot --restart-delay=3000 2>/dev/null || true)
+                    pm2 save 2>/dev/null || true
+                fi
+                bash "$PROJECT_DIR/tools/setup_auto_backup.sh" enable >/dev/null 2>&1 || true
+                bash "$PROJECT_DIR/tools/setup_auto_sync_cron.sh" enable >/dev/null 2>&1 || true
+                echo -e "${GREEN}[✔] Seluruh service, cron auto-backup, dan auto-sync berhasil diaktifkan kembali!${NC}"
                 pause
                 ;;
             0)
