@@ -838,10 +838,14 @@ menu_check_update() {
             fi
 
             UPDATED_HASH=$(git rev-parse HEAD 2>/dev/null)
+            chmod +x "$PROJECT_DIR/garudatell" 2>/dev/null || true
+            ln -sf "$PROJECT_DIR/garudatell" /usr/local/bin/garudatell 2>/dev/null || true
             echo ""
             echo -e "${GREEN}${BOLD}🎉 PEMBARUAN SUKSES DIAPLIKASIKAN SECARA LENGKAP! 🚀${NC}"
             echo -e "Commit sekarang: ${YELLOW}${UPDATED_HASH:0:8}${NC}"
             echo -e "Seluruh service (Web, Bot Admin Telegram, Bot WhatsApp PM2) telah berjalan dengan versi terbaru."
+            pause
+            exec "$PROJECT_DIR/garudatell"
         else
             echo -e "${YELLOW}[!] Pembaruan ditunda oleh pengguna.${NC}"
         fi
