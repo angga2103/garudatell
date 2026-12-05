@@ -78,11 +78,15 @@ show_header() {
         STATUS_CF="${YELLOW}● OFF / NOT FOUND${NC}"
     fi
 
-    # Cek status cepat WhatsApp Bot (PM2 & Port 3000)
-    if command -v pm2 >/dev/null 2>&1 && pm2 list 2>/dev/null | grep -q "garudatel-wa-bot.*online"; then
-        STATUS_WA="${GREEN}● ACTIVE${NC}"
-    elif command -v curl >/dev/null 2>&1 && curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/api/health 2>/dev/null | grep -q "200"; then
-        STATUS_WA="${GREEN}● ONLINE${NC}"
+    # Cek status cepat WhatsApp Bot (Socket Connection & PM2 Port 3000)
+    WA_HEALTH_JSON=""
+    if command -v curl >/dev/null 2>&1; then
+        WA_HEALTH_JSON=$(curl -s --max-time 2 http://127.0.0.1:3000/api/health 2>/dev/null || true)
+    fi
+    if echo "$WA_HEALTH_JSON" | grep -q '"connected":true'; then
+        STATUS_WA="${GREEN}● CONNECTED${NC}"
+    elif [ -n "$WA_HEALTH_JSON" ] || (command -v pm2 >/dev/null 2>&1 && pm2 list 2>/dev/null | grep -q "garudatel-wa-bot.*online"); then
+        STATUS_WA="${YELLOW}● DISCONNECTED${NC}"
     else
         STATUS_WA="${RED}● STOPPED${NC}"
     fi

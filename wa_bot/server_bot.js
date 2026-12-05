@@ -3,6 +3,7 @@ const {
     default: makeWASocket, 
     useMultiFileAuthState, 
     fetchLatestBaileysVersion, 
+    fetchLatestWaWebVersion,
     Browsers, 
     DisconnectReason 
 } = require('@whiskeysockets/baileys');
@@ -27,6 +28,10 @@ let sock = null;
 let connectionState = 'close';
 let isConnecting = false;
 let reconnectTimer = null;
+let reconnectAttempts = 0;
+let cachedWaVersion = null;
+let cachedWaVersionAt = 0;
+let lastOpenNotifAt = 0;
 const authFolder = path.join(__dirname, 'auth_info_baileys');
 
 // Muat konfigurasi Telegram dari file .env root jika tersedia
@@ -66,6 +71,7 @@ function sendTelegram(endpoint, payload) {
             const options = {
                 hostname: 'api.telegram.org',
                 port: 443,
+                family: 4,
                 path: `/bot${envConfig.telegramToken}/${endpoint}`,
                 method: 'POST',
                 headers: {
@@ -125,10 +131,47 @@ function cleanAuthFolder() {
     }
 }
 
+// Helper Ambil Versi WA Web Live (Mencegah HTTP 405 akibat versi Baileys usang)
+async function getLiveWaVersion(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && cachedWaVersion && (now - cachedWaVersionAt) < 3600000) {
+        return cachedWaVersion;
+    }
+
+    // Prioritas 1: Fetch versi WA Web langsung dari web.whatsapp.com/sw.js
+    if (typeof fetchLatestWaWebVersion === 'function') {
+        try {
+            const waRes = await fetchLatestWaWebVersion();
+            if (waRes?.version && Array.isArray(waRes.version) && waRes.version.length === 3 && !waRes.error) {
+                cachedWaVersion = waRes.version;
+                cachedWaVersionAt = now;
+                return cachedWaVersion;
+            }
+        } catch (e) {
+            console.warn('[WA BOT] fetchLatestWaWebVersion gagal, mencoba fallback:', e?.message || e);
+        }
+    }
+
+    // Prioritas 2: Fetch dari repo Baileys (hanya jika tidak error & isLatest)
+    try {
+        const bRes = await fetchLatestBaileysVersion();
+        if (bRes?.version && bRes.isLatest && !bRes.error) {
+            cachedWaVersion = bRes.version;
+            cachedWaVersionAt = now;
+            return cachedWaVersion;
+        }
+    } catch (e) {}
+
+    // Prioritas 3: Fallback versi WA Web valid terbaru
+    cachedWaVersion = [2, 3000, 1057574009];
+    cachedWaVersionAt = now;
+    return cachedWaVersion;
+}
+
 // ==============================================================================
 // 1. KONFIGURASI SOCKET (MUTLAK SESUAI ARSITEKTUR BOT-KASIR)
 // ==============================================================================
-async function connectToWhatsApp() {
+async function connectToWhatsApp(forceVersionRefresh = false) {
     if (isConnecting) return;
     isConnecting = true;
     if (reconnectTimer) {
@@ -142,7 +185,7 @@ async function connectToWhatsApp() {
         }
 
         const { state, saveCreds } = await useMultiFileAuthState(authFolder);
-        const { version } = await fetchLatestBaileysVersion();
+        const version = await getLiveWaVersion(forceVersionRefresh);
 
         if (sock) {
             try { sock.ev.removeAllListeners(); } catch (e) {}
@@ -161,7 +204,7 @@ async function connectToWhatsApp() {
             browser: Browsers.ubuntu('Chrome'),
             markOnlineOnConnect: true,
             connectTimeoutMs: 60000,
-            keepAliveIntervalMs: 10000
+            keepAliveIntervalMs: 20000
         });
         global.sock = sock;
 
@@ -179,8 +222,15 @@ async function connectToWhatsApp() {
 
                 console.log(`[WA BOT] ⚠️ Koneksi terputus. Status Code: ${statusCode}. Reconnect: ${shouldReconnect}`);
 
+                // Jika ditolak Meta dengan HTTP 405 (versi klien ditolak), paksa refresh versi WA Web pada percobaan berikutnya
+                if (statusCode === 405) {
+                    cachedWaVersion = null;
+                    cachedWaVersionAt = 0;
+                }
+
                 // JIKA BENAR-BENAR LOGGED OUT / TERHAPUS
                 if (!shouldReconnect) {
+                    reconnectAttempts = 0;
                     console.log('🚨 [SYSTEM FATAL] Sesi WhatsApp Terhapus / Suspend!');
                     cleanAuthFolder();
 
@@ -198,18 +248,30 @@ async function connectToWhatsApp() {
                 }
 
                 if (shouldReconnect) {
-                    const delay = (statusCode === DisconnectReason.restartRequired || statusCode === 515) ? 1000 : 5000;
-                    console.log(`🔄 Mencoba menyambung kembali dalam ${delay / 1000} detik...`);
+                    reconnectAttempts += 1;
+                    let delay;
+                    if (statusCode === DisconnectReason.restartRequired || statusCode === 515) {
+                        delay = 1000;
+                    } else if (statusCode === DisconnectReason.connectionReplaced || statusCode === 440) {
+                        delay = 15000;
+                        console.log('[WA BOT] ⚠️ Sesi digantikan koneksi lain (440). Menunggu 15 detik sebelum menyambung...');
+                    } else {
+                        delay = Math.min(5000 * Math.pow(1.5, Math.min(reconnectAttempts - 1, 5)), 30000);
+                    }
+                    console.log(`🔄 Mencoba menyambung kembali dalam ${(delay / 1000).toFixed(1)} detik (percobaan #${reconnectAttempts})...`);
                     if (reconnectTimer) clearTimeout(reconnectTimer);
                     reconnectTimer = setTimeout(() => {
                         isConnecting = false;
-                        connectToWhatsApp();
+                        connectToWhatsApp(statusCode === 405);
                     }, delay);
                 }
             } else if (connection === 'open') {
+                reconnectAttempts = 0;
                 console.log('✅ BOT WHATSAPP SUKSES TERSAMBUNG KE META!');
                 isConnecting = false;
-                if (envConfig.telegramChatId) {
+                const nowMs = Date.now();
+                if (envConfig.telegramChatId && (nowMs - lastOpenNotifAt) > 60000) {
+                    lastOpenNotifAt = nowMs;
                     sendTelegram('sendMessage', {
                         chat_id: envConfig.telegramChatId,
                         text: `✅ *BOT WHATSAPP TERHUBUNG!*\n\nNomor: \`${sock.user?.id?.split(':')[0] || 'Aktif'}\`\nStatus: Online & Siap Kirim OTP / Notifikasi.`,
