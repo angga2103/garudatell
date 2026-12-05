@@ -793,22 +793,36 @@ menu_check_update() {
         return
     fi
 
-    # Tentukan branch aktif
-    CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+    # Tentukan branch aktif (tangani juga jika HEAD belum memiliki commit / unborn)
+    if git rev-parse --verify HEAD >/dev/null 2>&1; then
+        CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+        LOCAL_HASH=$(git rev-parse HEAD 2>/dev/null)
+    else
+        CURRENT_BRANCH="main"
+        LOCAL_HASH=""
+    fi
+    if [ -z "$CURRENT_BRANCH" ] || [ "$CURRENT_BRANCH" = "HEAD" ] || [ "$CURRENT_BRANCH" = "master" ]; then
+        CURRENT_BRANCH="main"
+    fi
+
     echo -e "${BLUE}[*] Memeriksa pembaruan terbaru dari GitHub (origin/$CURRENT_BRANCH)...${NC}"
-    git fetch origin "$CURRENT_BRANCH" >/dev/null 2>&1 || git fetch origin >/dev/null 2>&1
+    git fetch origin "$CURRENT_BRANCH" >/dev/null 2>&1 || git fetch origin main >/dev/null 2>&1 || true
 
-    LOCAL_HASH=$(git rev-parse HEAD)
-    REMOTE_HASH=$(git rev-parse FETCH_HEAD 2>/dev/null || git rev-parse "origin/$CURRENT_BRANCH" 2>/dev/null || git rev-parse origin/main)
+    REMOTE_HASH=$(git rev-parse FETCH_HEAD 2>/dev/null || git rev-parse "origin/$CURRENT_BRANCH" 2>/dev/null || git rev-parse origin/main 2>/dev/null || true)
 
-    if [ "$LOCAL_HASH" = "$REMOTE_HASH" ]; then
+    if [ -n "$LOCAL_HASH" ] && [ "$LOCAL_HASH" = "$REMOTE_HASH" ]; then
         echo -e "${GREEN}[✔] GarudaTel Anda sudah menggunakan versi TERBARU (Up-to-Date)!${NC}"
         echo -e "    Commit saat ini: ${YELLOW}${LOCAL_HASH:0:8}${NC} pada branch ${CYAN}$CURRENT_BRANCH${NC}."
     else
         echo -e "${YELLOW}${BOLD}📢 PEMBARUAN TERSEDIA DARI GITHUB!${NC}"
         echo -e "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         echo -e "Daftar pembaruan fitur / patch perbaikan terbaru:"
-        git log HEAD..FETCH_HEAD --oneline --decorate -n 5 2>/dev/null || git log HEAD.."origin/$CURRENT_BRANCH" --oneline -n 5
+        if [ -n "$LOCAL_HASH" ]; then
+            git log HEAD..FETCH_HEAD --oneline --decorate -n 5 2>/dev/null || git log HEAD.."origin/$CURRENT_BRANCH" --oneline -n 5 2>/dev/null || true
+        else
+            echo -e "  ${CYAN}• Sinkronisasi awal repositori lokal ke commit terbaru (origin/main)${NC}"
+            git log -n 5 --oneline --decorate "origin/$CURRENT_BRANCH" 2>/dev/null || git log -n 5 --oneline FETCH_HEAD 2>/dev/null || true
+        fi
         echo -e "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
 
         read -p ">> Ada pembaruan tersedia. Update sekarang? (Y/N): " do_update
@@ -816,9 +830,11 @@ menu_check_update() {
             echo ""
             echo -e "${BLUE}[1/5] Mengambil pembaruan source code (git fetch & sync)...${NC}"
             # Bersihkan modifikasi lokal/line endings agar tidak menabrak merge conflict
+            git config core.filemode false 2>/dev/null || true
             git stash 2>/dev/null || true
             git fetch origin "$CURRENT_BRANCH" 2>/dev/null || git fetch origin main 2>/dev/null || true
             git reset --hard "origin/$CURRENT_BRANCH" 2>/dev/null || git reset --hard origin/main 2>/dev/null || git pull origin main
+            git branch -M "$CURRENT_BRANCH" 2>/dev/null || true
 
             echo -e "${BLUE}[2/5] Memeriksa & mengupgrade dependensi paket (requirements.txt)...${NC}"
             $PROJECT_DIR/venv/bin/pip install -r requirements.txt --upgrade --quiet 2>/dev/null || true

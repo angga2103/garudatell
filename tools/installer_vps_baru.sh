@@ -113,8 +113,8 @@ if [ ! -d "$TARGET_DIR/.git" ] && command -v git >/dev/null 2>&1; then
     echo -e "${BLUE}[*] Menghubungkan direktori dengan repositori Git resmi (agar menu [9] Git Update aktif)...${NC}"
     cd "$TARGET_DIR"
     git init 2>/dev/null || true
+    git symbolic-ref HEAD refs/heads/main 2>/dev/null || true
     git config core.filemode false 2>/dev/null || true
-    git branch -M main 2>/dev/null || true
     git remote remove origin 2>/dev/null || true
     git remote add origin https://github.com/angga2103/garudatell.git
 
@@ -129,6 +129,7 @@ if [ ! -d "$TARGET_DIR/.git" ] && command -v git >/dev/null 2>&1; then
         else
             git reset --mixed origin/main >/dev/null 2>&1
         fi
+        git branch -M main 2>/dev/null || true
         echo -e "${GREEN}[✔] Metadata Git terhubung ke origin/main (Database, .env, & uploads tetap aman 100%).${NC}"
     else
         echo -e "${YELLOW}[!] Gagal mengambil metadata GitHub (cek koneksi internet). Anda bisa mengulangnya nanti.${NC}"
