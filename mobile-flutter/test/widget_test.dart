@@ -1222,8 +1222,8 @@ void main() {
       expect(shift.totalSales, equals(600000.0)); // Omset total penjualan tidak terpotong
     });
 
-    test('AppConfig appVersion is updated to 2.3.2 matching pubspec.yaml', () {
-      expect(AppConfig.appVersion, equals('2.3.2'));
+    test('AppConfig appVersion is updated to 2.3.3 matching pubspec.yaml', () {
+      expect(AppConfig.appVersion, equals('2.3.3'));
     });
   });
 
