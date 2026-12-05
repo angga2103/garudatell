@@ -32,7 +32,44 @@ let reconnectAttempts = 0;
 let cachedWaVersion = null;
 let cachedWaVersionAt = 0;
 let lastOpenNotifAt = 0;
+let socketReadyForPairing = false;
+let pairingWaiters = [];
 const authFolder = path.join(__dirname, 'auth_info_baileys');
+
+function resolvePairingWaiters() {
+    const waiters = pairingWaiters.splice(0, pairingWaiters.length);
+    for (const w of waiters) {
+        clearTimeout(w.timer);
+        w.resolve();
+    }
+}
+
+function rejectPairingWaiters(err) {
+    const waiters = pairingWaiters.splice(0, pairingWaiters.length);
+    for (const w of waiters) {
+        clearTimeout(w.timer);
+        w.reject(err);
+    }
+}
+
+function waitForPairingReady(timeoutMs = 15000) {
+    if (socketReadyForPairing && sock?.ws?.isOpen) {
+        return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+        const entry = { resolve, reject, timer: null };
+        entry.timer = setTimeout(() => {
+            const idx = pairingWaiters.indexOf(entry);
+            if (idx !== -1) pairingWaiters.splice(idx, 1);
+            if (sock?.ws?.isOpen) {
+                resolve();
+            } else {
+                reject(new Error('Timeout menunggu koneksi WebSocket WhatsApp siap (15 detik). Silakan coba klik Minta Kode Pairing lagi.'));
+            }
+        }, timeoutMs);
+        pairingWaiters.push(entry);
+    });
+}
 
 // Muat konfigurasi Telegram dari file .env root jika tersedia
 function loadEnvConfig() {
@@ -121,6 +158,7 @@ function cleanAuthFolder() {
             try { sock.end(); } catch (e) {}
             sock = null;
         }
+        socketReadyForPairing = false;
         if (fs.existsSync(authFolder)) {
             fs.rmSync(authFolder, { recursive: true, force: true });
         }
@@ -138,10 +176,13 @@ async function getLiveWaVersion(forceRefresh = false) {
         return cachedWaVersion;
     }
 
-    // Prioritas 1: Fetch versi WA Web langsung dari web.whatsapp.com/sw.js
+    // Prioritas 1: Fetch versi WA Web langsung dari web.whatsapp.com/sw.js (timeout 8 detik)
     if (typeof fetchLatestWaWebVersion === 'function') {
         try {
-            const waRes = await fetchLatestWaWebVersion();
+            const waRes = await Promise.race([
+                fetchLatestWaWebVersion(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout fetch WA Web version')), 8000))
+            ]);
             if (waRes?.version && Array.isArray(waRes.version) && waRes.version.length === 3 && !waRes.error) {
                 cachedWaVersion = waRes.version;
                 cachedWaVersionAt = now;
@@ -193,10 +234,11 @@ async function connectToWhatsApp(forceVersionRefresh = false) {
             sock = null;
         }
 
+        socketReadyForPairing = false;
         connectionState = 'connecting';
         console.log(`[WA BOT] Menghubungkan Baileys v${version.join('.')}...`);
 
-        sock = makeWASocket({
+        const localSock = makeWASocket({
             version,
             logger: pino({ level: 'silent' }),
             printQRInTerminal: false, // Kita matikan QR, ganti ke Pairing
@@ -206,21 +248,34 @@ async function connectToWhatsApp(forceVersionRefresh = false) {
             connectTimeoutMs: 60000,
             keepAliveIntervalMs: 20000
         });
-        global.sock = sock;
+        sock = localSock;
+        global.sock = localSock;
 
-        sock.ev.on('creds.update', saveCreds);
+        localSock.ev.on('creds.update', saveCreds);
 
-        sock.ev.on('connection.update', (update) => {
-            const { connection, lastDisconnect } = update;
+        localSock.ev.on('connection.update', (update) => {
+            // Abaikan event dari socket lama yang sudah diganti
+            if (sock !== localSock) return;
+
+            const { connection, lastDisconnect, qr } = update;
             if (connection) {
                 connectionState = connection;
             }
 
+            // QR diterima -> WebSocket & Noise Handshake ke Meta 100% SIAP untuk requestPairingCode!
+            if (qr) {
+                socketReadyForPairing = true;
+                resolvePairingWaiters();
+            }
+
             if (connection === 'close') {
+                socketReadyForPairing = false;
                 const statusCode = (lastDisconnect?.error)?.output?.statusCode;
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
                 console.log(`[WA BOT] ⚠️ Koneksi terputus. Status Code: ${statusCode}. Reconnect: ${shouldReconnect}`);
+
+                rejectPairingWaiters(new Error(`Koneksi WhatsApp tertutup sebelum pairing selesai (Status Code: ${statusCode || 'Closed'}). Silakan coba lagi.`));
 
                 // Jika ditolak Meta dengan HTTP 405 (versi klien ditolak), paksa refresh versi WA Web pada percobaan berikutnya
                 if (statusCode === 405) {
@@ -266,6 +321,8 @@ async function connectToWhatsApp(forceVersionRefresh = false) {
                     }, delay);
                 }
             } else if (connection === 'open') {
+                socketReadyForPairing = true;
+                resolvePairingWaiters();
                 reconnectAttempts = 0;
                 console.log('✅ BOT WHATSAPP SUKSES TERSAMBUNG KE META!');
                 isConnecting = false;
@@ -274,7 +331,7 @@ async function connectToWhatsApp(forceVersionRefresh = false) {
                     lastOpenNotifAt = nowMs;
                     sendTelegram('sendMessage', {
                         chat_id: envConfig.telegramChatId,
-                        text: `✅ *BOT WHATSAPP TERHUBUNG!*\n\nNomor: \`${sock.user?.id?.split(':')[0] || 'Aktif'}\`\nStatus: Online & Siap Kirim OTP / Notifikasi.`,
+                        text: `✅ *BOT WHATSAPP TERHUBUNG!*\n\nNomor: \`${localSock.user?.id?.split(':')[0] || 'Aktif'}\`\nStatus: Online & Siap Kirim OTP / Notifikasi.`,
                         parse_mode: 'Markdown'
                     });
                 }
@@ -291,21 +348,29 @@ async function connectToWhatsApp(forceVersionRefresh = false) {
 connectToWhatsApp();
 
 // ==============================================================================
-// 2 & 3. EKSEKUSI PAIRING CODE (STABILIZER 3000ms & REGEX FORMAT)
+// 2 & 3. EKSEKUSI PAIRING CODE (FRESH SOCKET + EVENT-DRIVEN HANDSHAKE READY)
 // ==============================================================================
 async function generatePairingCode(phoneNumber) {
     if (!phoneNumber) throw new Error('Nomor WhatsApp tidak boleh kosong');
     const cleanNumber = phoneNumber.toString().replace(/[^0-9]/g, '').trim();
 
-    if (!sock) {
-        await connectToWhatsApp();
+    if (connectionState === 'open' && isSessionRegistered()) {
+        throw new Error('Mesin WhatsApp sudah terhubung. Klik Reset Sesi terlebih dahulu jika ingin menautkan nomor baru.');
     }
 
-    console.log(`[WA BOT] ⏳ Menunggu 3000ms untuk memastikan koneksi soket sudah stabil (${cleanNumber})...`);
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    // Selalu bersihkan sesi setengah jadi & timer reconnect agar tidak bentrok dengan socket baru
+    console.log(`[WA BOT] 🔄 Menyiapkan koneksi baru yang bersih untuk pairing (${cleanNumber})...`);
+    cleanAuthFolder();
+    isConnecting = false;
+    await connectToWhatsApp(true);
 
-    if (!sock) {
-        throw new Error('Socket WhatsApp gagal diinisialisasi');
+    // Tunggu sampai WebSocket & Noise Handshake benar-benar siap (event QR dari Meta)
+    console.log(`[WA BOT] ⏳ Menunggu soket WebSocket Meta siap (maks 15 detik)...`);
+    await waitForPairingReady(15000);
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    if (!sock || !sock.ws?.isOpen) {
+        throw new Error('Socket WhatsApp belum terbuka saat meminta kode pairing. Silakan coba klik sekali lagi.');
     }
 
     console.log(`[WA BOT] Mengirim requestPairingCode ke Meta untuk ${cleanNumber}...`);
@@ -505,7 +570,10 @@ app.post('/api/reset', requireInternalAuth, async (req, res) => {
     try {
         console.log('[WA BOT] Melakukan reset sesi WhatsApp...');
         cleanAuthFolder();
-        setTimeout(() => connectToWhatsApp(), 1000);
+        reconnectTimer = setTimeout(() => {
+            isConnecting = false;
+            connectToWhatsApp(true);
+        }, 1500);
         res.json({ status: 'success', message: 'Sesi WhatsApp berhasil dibersihkan & mesin siap pairing baru.' });
     } catch (err) {
         console.error('[RESET ERROR]', err);
