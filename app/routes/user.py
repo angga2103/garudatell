@@ -3966,6 +3966,64 @@ def launch_web_pos():
     return redirect(redirect_url)
 
 
+@user_bp.route('/api/user/recent-contacts', methods=['GET'])
+def api_user_recent_contacts():
+    """
+    Mengembalikan daftar unik nomor tujuan pelanggan terbaru dari riwayat transaksi user
+    untuk fitur Buku Kontak & Quick Contact Picker pada halaman transaksi.
+    """
+    from flask import jsonify
+    from app.models.transaction import Transaction
+
+    if not current_user or not current_user.is_authenticated:
+        return jsonify({'status': 'ok', 'contacts': []})
+
+    excluded_skus = {
+        'DEPOSIT_SALDO', 'DEPOSIT_MANUAL', 'MANUAL_DEDUCTION',
+        'COMMISSION_PAYOUT', 'UPGRADE_VIP', 'POINT_REDEEM', 'POINT_CLAIM'
+    }
+    mode = (request.args.get('mode') or 'phone').strip().lower()
+
+    try:
+        rows = (
+            Transaction.query
+            .filter(Transaction.user_id == current_user.id)
+            .order_by(Transaction.created_at.desc())
+            .limit(120)
+            .all()
+        )
+        seen = set()
+        contacts = []
+        for trx in rows:
+            if (trx.sku_code or '').upper() in excluded_skus:
+                continue
+            raw_num = (trx.target_number or '').strip()
+            if not raw_num or len(raw_num) < 6:
+                continue
+            digits = ''.join(ch for ch in raw_num if ch.isdigit())
+            if mode == 'phone':
+                if digits.startswith('628'):
+                    digits = '0' + digits[2:]
+                if not digits.startswith('08') or len(digits) < 9 or len(digits) > 15:
+                    continue
+                key = digits
+            else:
+                key = digits or raw_num
+            if key in seen:
+                continue
+            seen.add(key)
+            contacts.append({
+                'number': key,
+                'label': (trx.product_name or 'Transaksi').strip(),
+                'last_used': trx.created_at_wib
+            })
+            if len(contacts) >= 30:
+                break
+        return jsonify({'status': 'ok', 'contacts': contacts})
+    except Exception as e:
+        return jsonify({'status': 'error', 'contacts': [], 'message': str(e)})
+
+
 
 
 

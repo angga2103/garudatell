@@ -24,6 +24,7 @@ class WebViewScreen extends StatefulWidget {
 }
 
 class _WebViewScreenState extends State<WebViewScreen> {
+  static const MethodChannel _contactPickerChannel = MethodChannel('com.garudatel.ipay/contact_picker');
   late final WebViewController _controller;
   int _loadingProgress = 0;
   bool _hasError = false;
@@ -60,6 +61,16 @@ class _WebViewScreenState extends State<WebViewScreen> {
               window.isIpayNative = true;
               window.isIpayNativeApp = true;
               window.isGarudaTelNativeApp = true;
+              window.hasNativeContactPicker = true;
+              window.openNativeContactPicker = function(callbackId) {
+                if (window.PrintChannel) {
+                  window.PrintChannel.postMessage(JSON.stringify({
+                    type: 'pick_contact',
+                    action: 'pick_contact',
+                    callback_id: callbackId || ''
+                  }));
+                }
+              };
             """);
           },
           onNavigationRequest: (NavigationRequest request) {
@@ -130,7 +141,19 @@ class _WebViewScreenState extends State<WebViewScreen> {
                 window.isIpayNative = true;
                 window.isIpayNativeApp = true;
                 window.isGarudaTelNativeApp = true;
+                window.hasNativeContactPicker = true;
                 window.appVersion = '${AppConfig.appVersion}';
+
+                // Polyfill global openNativeContactPicker (Buku Kontak HP Native Android)
+                window.openNativeContactPicker = function(callbackId) {
+                  if (window.PrintChannel) {
+                    window.PrintChannel.postMessage(JSON.stringify({
+                      type: 'pick_contact',
+                      action: 'pick_contact',
+                      callback_id: callbackId || ''
+                    }));
+                  }
+                };
                 
                 // Polyfill global openPrinterSettings
                 window.openPrinterSettings = function() {
@@ -325,6 +348,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
               AppUpdateService().showWhatsNewDialog(context, force: true);
               return;
             }
+            if (decoded is Map && (decoded['type'] == 'pick_contact' || decoded['action'] == 'pick_contact')) {
+              final callbackId = (decoded['callback_id'] ?? '').toString();
+              await _handleNativeContactPick(callbackId);
+              return;
+            }
             if (decoded is Map && decoded['type'] == 'pdf_download_data') {
               final b64 = (decoded['base64'] ?? '').toString();
               final filename = (decoded['filename'] ?? 'Dokumen_iPay.pdf').toString();
@@ -485,6 +513,42 @@ class _WebViewScreenState extends State<WebViewScreen> {
     // Muat URL Produksi
     controller.loadRequest(Uri.parse(AppConfig.webUrl));
     _controller = controller;
+  }
+
+  Future<void> _handleNativeContactPick(String callbackId) async {
+    Map<String, dynamic> payload = {
+      'status': 'cancelled',
+      'callback_id': callbackId,
+    };
+    try {
+      final result = await _contactPickerChannel.invokeMethod('pickContact');
+      if (result is Map) {
+        payload = {
+          'status': (result['status'] ?? 'cancelled').toString(),
+          'phone': (result['phone'] ?? '').toString(),
+          'name': (result['name'] ?? '').toString(),
+          'message': (result['message'] ?? '').toString(),
+          'callback_id': callbackId,
+        };
+      }
+    } catch (e) {
+      debugPrint('[ContactPicker] Error invoking native picker: $e');
+      payload = {
+        'status': 'error',
+        'message': 'Gagal membuka buku kontak HP: $e',
+        'callback_id': callbackId,
+      };
+    }
+
+    if (!mounted) return;
+    try {
+      final encoded = jsonEncode(payload);
+      await _controller.runJavaScript(
+        'if (typeof window.__onNativeContactPicked === "function") { window.__onNativeContactPicked($encoded); }',
+      );
+    } catch (e) {
+      debugPrint('[ContactPicker] Error sending contact to WebView: $e');
+    }
   }
 
   Future<void> _handleRawBtUrl(String url) async {

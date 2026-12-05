@@ -978,24 +978,18 @@
         filterProduk();
     }
 
-    // 4. CONTACT PICKER
+    // 4. CONTACT PICKER (NATIVE APK BRIDGE + WEB CONTACTS API + BUKU KONTAK)
     async function pilihKontak() {
-        if ('contacts' in navigator && 'ContactsManager' in window) {
-            try {
-                const props = ['tel'];
-                const contacts = await navigator.contacts.select(props, { multiple: false });
-                if (contacts && contacts[0] && contacts[0].tel && contacts[0].tel[0]) {
-                    let clean = contacts[0].tel[0].replace(/[^0-9]/g, '');
-                    if (clean.startsWith('62')) clean = '0' + clean.substring(2);
-                    noHpInput.value = clean;
-                    btnClear.style.display = 'flex';
-                    filterProduk();
+        if (typeof window.ipayPickContact === 'function') {
+            await window.ipayPickContact('noHpInput', {
+                isPhone: true,
+                onPicked: function() {
+                    if (typeof btnClear !== 'undefined' && btnClear) btnClear.style.display = 'flex';
+                    if (typeof filterProduk === 'function') filterProduk();
                 }
-            } catch (err) {
-                console.log('Kontak dibatalkan:', err);
-            }
+            });
         } else {
-            showToast('Fitur kontak hanya tersedia di browser smartphone!');
+            showToast('Ketik nomor HP langsung di kolom isian');
         }
     }
 

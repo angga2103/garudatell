@@ -78,7 +78,7 @@
     <div class="input-box" id="inputContainer">
         <!-- Menggunakan type text agar bisa input nomor SMC -->
         <input type="text" id="noHpInput" placeholder="Masukan ID Pelanggan...">
-        <div class="action-btn"><i class="fas fa-address-book"></i></div>
+        <div class="action-btn" onclick="window.ipayPickContact && window.ipayPickContact('noHpInput', { isPhone: false })" title="Pilih dari Kontak HP"><i class="fas fa-address-book"></i></div>
         <div class="action-btn"><i class="fas fa-qrcode"></i></div>
     </div>
 </div>

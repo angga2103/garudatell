@@ -974,21 +974,10 @@
         filterByProvider("ALL");
     }
 
-    // 4. PILIH KONTAK HP (WEB CONTACTS API)
+    // 4. PILIH KONTAK HP (NATIVE APK BRIDGE + WEB CONTACTS API + BUKU KONTAK)
     async function pilihKontak() {
-        if ('contacts' in navigator && 'ContactsManager' in window) {
-            try {
-                const props = ['tel'];
-                const opts = { multiple: false };
-                const contacts = await navigator.contacts.select(props, opts);
-                if (contacts && contacts.length > 0 && contacts[0].tel && contacts[0].tel.length > 0) {
-                    let rawTel = contacts[0].tel[0];
-                    inputNo.value = rawTel;
-                    inputNo.dispatchEvent(new Event('input'));
-                }
-            } catch (err) {
-                console.log('Contacts API:', err);
-            }
+        if (typeof window.ipayPickContact === 'function') {
+            await window.ipayPickContact('noHpInput', { isPhone: true });
         } else {
             inputNo.focus();
             showToast("Ketik nomor HP langsung di kolom isian", false);

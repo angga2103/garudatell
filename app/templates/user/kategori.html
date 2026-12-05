@@ -600,6 +600,9 @@
             placeholder="Contoh: 081234567890 / ID Akun" 
             autocomplete="off"
         >
+        <button type="button" class="action-btn-input" id="btnKontak" onclick="window.ipayPickContact && window.ipayPickContact('noHpInput', { isPhone: true })" title="Pilih dari Kontak HP">
+            <i class="fas fa-address-book"></i>
+        </button>
         <button type="button" class="action-btn-input" id="btnPaste" onclick="pasteNoHp()" title="Tempel Nomor">
             <i class="fas fa-paste"></i>
         </button>

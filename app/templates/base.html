@@ -1951,5 +1951,390 @@
         }
     })();
     </script>
+
+    <!-- ====================================================
+         5. UNIVERSAL CONTACT PICKER ENGINE (NATIVE APK + WEB CONTACTS + FALLBACK MODAL)
+         ==================================================== -->
+    <style>
+        .ipay-cp-overlay {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+            z-index: 99990; display: none; align-items: flex-end; justify-content: center;
+            animation: ipayCpFadeIn 0.18s ease-out;
+        }
+        .ipay-cp-overlay.open { display: flex; }
+        .ipay-cp-sheet {
+            background: #ffffff; width: 100%; max-width: 520px; max-height: 82vh;
+            border-radius: 24px 24px 0 0; display: flex; flex-direction: column;
+            overflow: hidden; box-shadow: 0 -10px 35px rgba(0,0,0,0.2);
+            animation: ipayCpSlideUp 0.22s ease-out;
+        }
+        @media (min-width: 640px) {
+            .ipay-cp-overlay { align-items: center; padding: 16px; }
+            .ipay-cp-sheet { border-radius: 22px; max-height: 76vh; }
+        }
+        @keyframes ipayCpFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes ipayCpSlideUp { from { transform: translateY(32px); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
+        .ipay-cp-header {
+            padding: 16px 18px 12px 18px; border-bottom: 1px solid #f1f5f9;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .ipay-cp-title { font-size: 16px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+        .ipay-cp-close {
+            width: 34px; height: 34px; border-radius: 10px; border: none; background: #f1f5f9;
+            color: #475569; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .ipay-cp-search-wrap { padding: 12px 18px 8px 18px; }
+        .ipay-cp-search {
+            width: 100%; padding: 11px 14px 11px 38px; border-radius: 12px;
+            border: 1.5px solid #e2e8f0; background: #f8fafc; font-size: 14px; font-weight: 600;
+            color: #0f172a; outline: none;
+        }
+        .ipay-cp-search:focus { border-color: #008779; background: #ffffff; }
+        .ipay-cp-tabs {
+            display: flex; gap: 8px; padding: 4px 18px 10px 18px; border-bottom: 1px solid #f1f5f9;
+        }
+        .ipay-cp-tab {
+            flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid #e2e8f0;
+            background: #f8fafc; color: #64748b; font-size: 12.5px; font-weight: 800; cursor: pointer;
+            text-align: center;
+        }
+        .ipay-cp-tab.active { background: #008779; color: #ffffff; border-color: #008779; }
+        .ipay-cp-body { flex: 1; overflow-y: auto; padding: 10px 18px 16px 18px; min-height: 180px; }
+        .ipay-cp-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 11px 12px; border-radius: 14px; border: 1px solid #f1f5f9;
+            background: #ffffff; margin-bottom: 8px; cursor: pointer; transition: background 0.15s;
+        }
+        .ipay-cp-item:hover, .ipay-cp-item:active { background: #f0fdfa; border-color: #99f6e4; }
+        .ipay-cp-avatar {
+            width: 38px; height: 38px; border-radius: 12px; background: #e6f7f5; color: #008779;
+            display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; flex-shrink: 0;
+        }
+        .ipay-cp-info { flex: 1; min-width: 0; }
+        .ipay-cp-num { font-size: 14.5px; font-weight: 800; color: #0f172a; letter-spacing: 0.2px; }
+        .ipay-cp-sub { font-size: 11.5px; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ipay-cp-del {
+            width: 30px; height: 30px; border-radius: 8px; border: none; background: #fef2f2;
+            color: #ef4444; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .ipay-cp-add-form {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 12px;
+        }
+        .ipay-cp-add-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .ipay-cp-add-input {
+            flex: 1; padding: 9px 11px; border-radius: 10px; border: 1.5px solid #cbd5e1;
+            font-size: 13px; font-weight: 600; outline: none; background: #fff; min-width: 0;
+        }
+        .ipay-cp-add-input:focus { border-color: #008779; }
+        .ipay-cp-add-btn {
+            width: 100%; padding: 9px; border-radius: 10px; border: none; background: #008779;
+            color: #fff; font-size: 13px; font-weight: 800; cursor: pointer;
+        }
+        .ipay-cp-footer {
+            padding: 10px 18px 14px 18px; border-top: 1px solid #f1f5f9; background: #f8fafc;
+            font-size: 11.5px; color: #475569; text-align: center; font-weight: 600;
+        }
+        .ipay-cp-empty { text-align: center; padding: 28px 12px; color: #94a3b8; font-size: 13px; font-weight: 600; }
+    </style>
+
+    <div id="ipayContactModal" class="ipay-cp-overlay" onclick="if(event.target===this) window.closeIpayContactModal()">
+        <div class="ipay-cp-sheet">
+            <div class="ipay-cp-header">
+                <div class="ipay-cp-title">
+                    <i class="fas fa-address-book" style="color:#008779;"></i>
+                    <span>Pilih Nomor Pelanggan</span>
+                </div>
+                <button type="button" class="ipay-cp-close" onclick="window.closeIpayContactModal()" aria-label="Tutup">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="ipay-cp-search-wrap">
+                <div style="position:relative;">
+                    <i class="fas fa-search" style="position:absolute; left:13px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:13px;"></i>
+                    <input type="text" id="ipayCpSearchInput" class="ipay-cp-search" placeholder="Cari nama atau nomor HP..." oninput="window._renderIpayContacts()">
+                </div>
+            </div>
+            <div class="ipay-cp-tabs">
+                <button type="button" class="ipay-cp-tab active" id="ipayCpTabRecent" onclick="window._switchIpayCpTab('recent')">
+                    <i class="fas fa-history"></i> Nomor Terakhir
+                </button>
+                <button type="button" class="ipay-cp-tab" id="ipayCpTabSaved" onclick="window._switchIpayCpTab('saved')">
+                    <i class="fas fa-star"></i> Kontak Tersimpan
+                </button>
+            </div>
+            <div class="ipay-cp-body" id="ipayCpBody"></div>
+            <div class="ipay-cp-footer" id="ipayCpFooter"></div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        var STORAGE_KEY = 'ipay_saved_contacts_v1';
+        var activeTargetId = 'noHpInput';
+        var activeOptions = { isPhone: true, onPicked: null };
+        var activeTab = 'recent';
+        var recentCache = null;
+        var pendingNativeCb = null;
+
+        function normalizeContactNumber(raw, isPhone) {
+            if (!raw) return '';
+            var clean = String(raw).replace(/[^0-9]/g, '');
+            if (isPhone !== false) {
+                if (clean.startsWith('628')) {
+                    clean = '0' + clean.substring(2);
+                } else if (clean.startsWith('62') && clean.length >= 10) {
+                    clean = '0' + clean.substring(2);
+                }
+            }
+            return clean;
+        }
+
+        function getSavedContacts() {
+            try {
+                var raw = localStorage.getItem(STORAGE_KEY);
+                var parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function setSavedContacts(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
+        function applyPickedNumber(rawPhone, contactName) {
+            var isPhone = activeOptions.isPhone !== false;
+            var clean = normalizeContactNumber(rawPhone, isPhone);
+            if (!clean) return false;
+
+            var inputEl = document.getElementById(activeTargetId) || document.getElementById('noHpInput');
+            if (inputEl) {
+                inputEl.value = clean;
+                inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+                inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+                inputEl.focus();
+            }
+
+            if (typeof activeOptions.onPicked === 'function') {
+                try { activeOptions.onPicked(clean, contactName || ''); } catch (e) {}
+            }
+
+            var labelText = contactName ? (contactName + ' (' + clean + ')') : clean;
+            if (typeof showToast === 'function') {
+                try { showToast('Kontak dipilih: ' + labelText, true); } catch (e) {}
+            }
+            return true;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function(m) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+            });
+        }
+
+        // Callback yang dipanggil oleh Flutter Android WebView (MainActivity -> WebViewScreen)
+        window.__onNativeContactPicked = function(payload) {
+            var cb = pendingNativeCb;
+            pendingNativeCb = null;
+            if (!payload || typeof payload !== 'object') return;
+            if (payload.status === 'ok' && payload.phone) {
+                applyPickedNumber(payload.phone, payload.name || '');
+                if (cb && typeof cb.resolve === 'function') cb.resolve(payload);
+            } else if (payload.status === 'error') {
+                // Fallback ke modal buku kontak internal jika kontak native gagal dibuka
+                openFallbackModal();
+                if (cb && typeof cb.resolve === 'function') cb.resolve(payload);
+            } else {
+                if (cb && typeof cb.resolve === 'function') cb.resolve(payload);
+            }
+        };
+
+        async function loadRecentContacts() {
+            var mode = (activeOptions.isPhone === false) ? 'all' : 'phone';
+            try {
+                var resp = await fetch('/api/user/recent-contacts?mode=' + encodeURIComponent(mode), { credentials: 'same-origin' });
+                if (resp.ok) {
+                    var data = await resp.json();
+                    recentCache = Array.isArray(data.contacts) ? data.contacts : [];
+                } else {
+                    recentCache = [];
+                }
+            } catch (e) {
+                recentCache = [];
+            }
+        }
+
+        window._switchIpayCpTab = function(tab) {
+            activeTab = tab;
+            var tRec = document.getElementById('ipayCpTabRecent');
+            var tSav = document.getElementById('ipayCpTabSaved');
+            if (tRec) tRec.classList.toggle('active', tab === 'recent');
+            if (tSav) tSav.classList.toggle('active', tab === 'saved');
+            window._renderIpayContacts();
+        };
+
+        window._saveNewIpayContact = function() {
+            var nameEl = document.getElementById('ipayCpNewName');
+            var numEl = document.getElementById('ipayCpNewNumber');
+            var name = (nameEl ? nameEl.value : '').trim();
+            var num = normalizeContactNumber(numEl ? numEl.value : '', activeOptions.isPhone !== false);
+            if (!num || num.length < 6) {
+                if (typeof showToast === 'function') showToast('Masukkan nomor tujuan yang valid!', false);
+                return;
+            }
+            var list = getSavedContacts().filter(function(item) { return item.number !== num; });
+            list.unshift({ name: name || 'Pelanggan ' + num.slice(-4), number: num });
+            setSavedContacts(list.slice(0, 100));
+            if (nameEl) nameEl.value = '';
+            if (numEl) numEl.value = '';
+            window._renderIpayContacts();
+        };
+
+        window._deleteIpayContact = function(ev, num) {
+            if (ev) ev.stopPropagation();
+            var list = getSavedContacts().filter(function(item) { return item.number !== num; });
+            setSavedContacts(list);
+            window._renderIpayContacts();
+        };
+
+        window._selectIpayModalContact = function(num, name) {
+            window.closeIpayContactModal();
+            applyPickedNumber(num, name);
+        };
+
+        window._renderIpayContacts = function() {
+            var body = document.getElementById('ipayCpBody');
+            if (!body) return;
+            var q = (document.getElementById('ipayCpSearchInput')?.value || '').toLowerCase().trim();
+            var html = '';
+
+            if (activeTab === 'saved') {
+                html += '<div class="ipay-cp-add-form">' +
+                    '<div style="font-size:12px; font-weight:800; color:#334155; margin-bottom:8px;"><i class="fas fa-user-plus" style="color:#008779;"></i> Simpan Nomor Pelanggan Baru</div>' +
+                    '<div class="ipay-cp-add-row">' +
+                    '<input type="text" id="ipayCpNewName" class="ipay-cp-add-input" placeholder="Nama (mis: Ibu Budi)">' +
+                    '<input type="tel" id="ipayCpNewNumber" class="ipay-cp-add-input" placeholder="0812xxxx">' +
+                    '</div>' +
+                    '<button type="button" class="ipay-cp-add-btn" onclick="window._saveNewIpayContact()"><i class="fas fa-save"></i> Simpan ke Kontak</button>' +
+                    '</div>';
+
+                var saved = getSavedContacts().filter(function(c) {
+                    return !q || (c.name || '').toLowerCase().includes(q) || (c.number || '').includes(q);
+                });
+
+                if (saved.length === 0) {
+                    html += '<div class="ipay-cp-empty"><i class="fas fa-address-book" style="font-size:26px; display:block; margin-bottom:8px; opacity:0.5;"></i>Belum ada kontak tersimpan.<br>Tambahkan nomor pelanggan favorit di atas.</div>';
+                } else {
+                    saved.forEach(function(c) {
+                        var initials = (c.name || 'P').trim().charAt(0).toUpperCase();
+                        html += '<div class="ipay-cp-item" onclick="window._selectIpayModalContact(\'' + escapeHtml(c.number) + '\', \'' + escapeHtml(c.name) + '\')">' +
+                            '<div class="ipay-cp-avatar">' + escapeHtml(initials) + '</div>' +
+                            '<div class="ipay-cp-info">' +
+                            '<div class="ipay-cp-num">' + escapeHtml(c.number) + '</div>' +
+                            '<div class="ipay-cp-sub">' + escapeHtml(c.name) + '</div>' +
+                            '</div>' +
+                            '<button type="button" class="ipay-cp-del" title="Hapus" onclick="window._deleteIpayContact(event, \'' + escapeHtml(c.number) + '\')"><i class="fas fa-trash-alt"></i></button>' +
+                            '</div>';
+                    });
+                }
+            } else {
+                if (recentCache === null) {
+                    html = '<div class="ipay-cp-empty"><i class="fas fa-spinner fa-spin" style="font-size:22px; display:block; margin-bottom:8px; color:#008779;"></i>Memuat nomor transaksi terakhir...</div>';
+                } else {
+                    var list = recentCache.filter(function(c) {
+                        return !q || (c.number || '').includes(q) || (c.label || '').toLowerCase().includes(q);
+                    });
+                    if (list.length === 0) {
+                        html = '<div class="ipay-cp-empty"><i class="fas fa-history" style="font-size:26px; display:block; margin-bottom:8px; opacity:0.5;"></i>Belum ada riwayat nomor tujuan.<br>Gunakan tab <b>Kontak Tersimpan</b> untuk menyimpan nomor pelanggan.</div>';
+                    } else {
+                        list.forEach(function(c) {
+                            html += '<div class="ipay-cp-item" onclick="window._selectIpayModalContact(\'' + escapeHtml(c.number) + '\', \'\')">' +
+                                '<div class="ipay-cp-avatar"><i class="fas fa-mobile-alt"></i></div>' +
+                                '<div class="ipay-cp-info">' +
+                                '<div class="ipay-cp-num">' + escapeHtml(c.number) + '</div>' +
+                                '<div class="ipay-cp-sub">' + escapeHtml(c.label) + ' &bull; ' + escapeHtml(c.last_used) + '</div>' +
+                                '</div>' +
+                                '<i class="fas fa-chevron-right" style="color:#cbd5e1; font-size:13px;"></i>' +
+                                '</div>';
+                        });
+                    }
+                }
+            }
+            body.innerHTML = html;
+        };
+
+        async function openFallbackModal() {
+            var modal = document.getElementById('ipayContactModal');
+            if (!modal) return;
+            var searchEl = document.getElementById('ipayCpSearchInput');
+            if (searchEl) searchEl.value = '';
+            var footerEl = document.getElementById('ipayCpFooter');
+            if (footerEl) {
+                var isOldApk = (window.isIpayNative || window.isIpayNativeApp) && !window.hasNativeContactPicker;
+                if (isOldApk) {
+                    footerEl.innerHTML = '<i class="fas fa-info-circle" style="color:#008779;"></i> Ingin akses langsung Kontak HP? <a href="/download/apk" style="color:#008779; font-weight:800; text-decoration:underline;">Perbarui ke IPAY APK v2.3.3</a>';
+                } else {
+                    footerEl.innerHTML = '<i class="fas fa-shield-alt" style="color:#008779;"></i> Pilih dari riwayat transaksi atau simpan kontak pelanggan langganan Anda.';
+                }
+            }
+            activeTab = 'recent';
+            recentCache = null;
+            modal.classList.add('open');
+            window._switchIpayCpTab('recent');
+            await loadRecentContacts();
+            window._renderIpayContacts();
+        }
+
+        window.closeIpayContactModal = function() {
+            var modal = document.getElementById('ipayContactModal');
+            if (modal) modal.classList.remove('open');
+        };
+
+        /**
+         * Universal Contact Picker untuk seluruh halaman transaksi iPay:
+         * 1. IPAY Native Android APK (v2.3.3+) -> Buku Kontak HP Android Native
+         * 2. Mobile Chrome Browser -> Web Contacts API (navigator.contacts)
+         * 3. Fallback Universal (APK lama / iOS / Desktop) -> Modal Nomor Terakhir & Kontak Tersimpan
+         */
+        window.ipayPickContact = async function(targetInputId, options) {
+            activeTargetId = targetInputId || 'noHpInput';
+            activeOptions = Object.assign({ isPhone: true, onPicked: null }, options || {});
+
+            // Jalur 1: IPAY Native Android APK Contact Picker Bridge
+            if (window.hasNativeContactPicker && typeof window.openNativeContactPicker === 'function') {
+                return new Promise(function(resolve) {
+                    pendingNativeCb = { resolve: resolve };
+                    window.openNativeContactPicker('cp_' + Date.now());
+                });
+            }
+
+            // Jalur 2: Mobile Chrome Web Contacts API
+            if ('contacts' in navigator && 'ContactsManager' in window) {
+                try {
+                    var contacts = await navigator.contacts.select(['tel', 'name'], { multiple: false });
+                    if (contacts && contacts.length > 0 && contacts[0].tel && contacts[0].tel.length > 0) {
+                        var rawTel = contacts[0].tel[0];
+                        var cName = (contacts[0].name && contacts[0].name[0]) ? contacts[0].name[0] : '';
+                        applyPickedNumber(rawTel, cName);
+                        return;
+                    }
+                    return;
+                } catch (err) {
+                    // User membatalkan pemilihan kontak di HP -> tidak perlu buka modal
+                    if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) {
+                        return;
+                    }
+                    console.log('[ContactPicker] Web Contacts API fallback:', err);
+                }
+            }
+
+            // Jalur 3: Fallback Modal Buku Kontak & Nomor Terakhir
+            await openFallbackModal();
+        };
+    })();
+    </script>
 </body>
 </html>
