@@ -345,6 +345,174 @@ def rute_kategori_pascabayar():
         sub = 'pdam'
     return kategori_pascabayar_view(active_sub=sub)
 
+
+def _classify_emoney_provider(prod):
+    """Memetakan produk E-Money/E-Wallet menjadi metadata provider yang rapi & akurat."""
+    import re
+    name_upper = (prod.name or '').upper()
+    brand_upper = (prod.brand or '').replace('VIP-', '').strip().upper()
+    combined = f"{brand_upper} {name_upper}"
+
+    def _meta(slug, name, tag, priority, color, bg, short, is_phone=True,
+              input_label=None, input_placeholder=None, icon_type='badge'):
+        return {
+            'slug': slug,
+            'name': name,
+            'tag': tag,
+            'priority': priority,
+            'color': color,
+            'bg': bg,
+            'short': short,
+            'is_phone': is_phone,
+            'input_label': input_label or f'Nomor HP Akun {name}',
+            'input_placeholder': input_placeholder or ('Contoh: 081234567890' if is_phone else 'Masukkan nomor kartu / ID tujuan'),
+            'icon_type': icon_type,
+        }
+
+    if 'DANA' in brand_upper or 'DANA ' in name_upper or ' DANA' in name_upper or name_upper.startswith('DANA'):
+        return _meta('dana', 'DANA', 'DANA', 1, '#118EEA', '#EBF6FF', 'DANA', True)
+    if ('GO PAY' in combined or 'GOPAY' in combined or 'GOJEK' in combined) and 'DRIVER' in combined:
+        return _meta('gopay-driver', 'GoPay Driver', 'GOPAY DRIVER', 6, '#00AA13', '#E8F9EE', 'Driver', True)
+    if 'GO PAY' in combined or 'GOPAY' in combined or 'GOJEK' in combined:
+        return _meta('gopay', 'GoPay', 'GOPAY', 2, '#00AED6', '#E6F8FC', 'GoPay', True)
+    if 'OVO' in brand_upper or 'OVO' in name_upper:
+        return _meta('ovo', 'OVO', 'OVO', 3, '#4C3494', '#F3EFFC', 'OVO', True)
+    if 'SHOPEE' in combined:
+        return _meta('shopeepay', 'ShopeePay', 'SHOPEEPAY', 4, '#EE4D2D', '#FEF0EC', 'SPay', True)
+    if 'LINKAJA' in combined or 'LINK AJA' in combined:
+        return _meta('linkaja', 'LinkAja', 'LINKAJA', 5, '#E31E24', '#FDECEC', 'LinkAja', True)
+    if 'GRAB' in combined and 'DRIVER' in combined:
+        return _meta('grab-driver', 'Grab Driver', 'GRAB DRIVER', 8, '#00B14F', '#E7F9EE', 'GrabD', True)
+    if 'GRAB' in combined:
+        return _meta('grab', 'Grab', 'GRAB', 7, '#00B14F', '#E7F9EE', 'Grab', True)
+    if 'MAXIM' in combined:
+        return _meta('maxim', 'Maxim', 'MAXIM', 9, '#D97706', '#FEF7E6', 'maxim', False,
+                     input_label='ID Akun / Nomor HP Maxim', input_placeholder='Contoh: 12345678 atau 0812xxx')
+    if 'ISAKU' in combined or 'I.SAKU' in combined or 'I-SAKU' in combined:
+        return _meta('isaku', 'i.saku', 'ISAKU', 10, '#0066B3', '#E8F3FC', 'i.saku', True)
+    if 'ASTRAPAY' in combined or 'ASTRA PAY' in combined:
+        return _meta('astrapay', 'AstraPay', 'ASTRAPAY', 11, '#004C97', '#E8F1FA', 'Astra', True)
+    if 'KASPRO' in combined:
+        return _meta('kaspro', 'KasPro', 'KASPRO', 12, '#0D9488', '#E6FAF7', 'KasPro', True)
+    if 'DOKU' in combined:
+        return _meta('doku', 'DOKU', 'DOKU', 13, '#E11D48', '#FDECEF', 'DOKU', True)
+    if 'SAKUKU' in combined:
+        return _meta('sakuku', 'Sakuku', 'SAKUKU', 14, '#0060AF', '#E8F2FB', 'Sakuku', True)
+    if 'MANDIRI' in combined or 'E-TOLL' in combined or 'ETOLL' in combined:
+        return _meta('mandiri-etoll', 'Mandiri e-Toll', 'MANDIRI E-TOLL', 15, '#003D79', '#EBF1F8', 'e-Toll', False,
+                     input_label='Nomor Kartu Mandiri e-Money / e-Toll', input_placeholder='Contoh: 6032981234567890')
+    if 'BRIZZI' in combined:
+        return _meta('brizzi', 'BRI Brizzi', 'BRI BRIZZI', 16, '#00529C', '#E8F2FA', 'BRIZZI', False,
+                     input_label='Nomor Kartu BRI Brizzi', input_placeholder='Contoh: 6013501234567890')
+    if 'TAPCASH' in combined or 'TAP CASH' in combined:
+        return _meta('tapcash', 'TapCash BNI', 'TAPCASH BNI', 17, '#EA580C', '#FFF1E8', 'TapCash', False,
+                     input_label='Nomor Kartu BNI TapCash', input_placeholder='Contoh: 7546123456789012')
+    if 'FLAZZ' in combined:
+        return _meta('flazz', 'BCA Flazz', 'BCA FLAZZ', 18, '#1D4ED8', '#EEF3FF', 'Flazz', False,
+                     input_label='Nomor Kartu BCA Flazz', input_placeholder='Contoh: 6013501234567890')
+    if 'MTIX' in combined or 'M-TIX' in combined or 'TIX ID' in combined:
+        return _meta('mtix', 'M-Tix', 'M-TIX', 19, '#0F766E', '#E6F7F5', 'M-Tix', True)
+
+    fallback_label = (brand_upper or 'E-MONEY').title()
+    fallback_slug = re.sub(r'[^a-z0-9]+', '-', fallback_label.lower()).strip('-') or 'e-money'
+    short_txt = fallback_label[:6]
+    return _meta(fallback_slug, fallback_label, brand_upper or 'E-MONEY', 99, '#00877a', '#E6F7F5', short_txt, True)
+
+
+def _get_emoney_catalog(vip_enabled):
+    """Mengambil seluruh produk E-Money/E-Wallet aktif beserta ringkasan provider."""
+    kondisi_emoney = (
+        (
+            Product.category.ilike('%e-money%') |
+            Product.category.ilike('%emoney%') |
+            Product.category.ilike('%wallet%') |
+            Product.brand.in_(['DANA', 'OVO', 'SHOPEE PAY', 'GO PAY', 'E-MONEY', 'LINKAJA']) |
+            Product.name.ilike('DANA %') |
+            Product.name.ilike('% DANA %') |
+            Product.name.ilike('%gopay%') |
+            Product.name.ilike('%go pay%') |
+            Product.name.ilike('%ovo%') |
+            Product.name.ilike('%shopee%') |
+            Product.name.ilike('%linkaja%')
+        ) &
+        ~Product.name.ilike('%perdana%') &
+        ~Product.category.ilike('%perdana%')
+    )
+    if not vip_enabled:
+        kondisi_emoney = kondisi_emoney & ~Product.brand.ilike('VIP-%') & ~Product.name.ilike('%[VIP]%')
+
+    db_products = Product.query.filter(
+        kondisi_emoney
+    ).order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
+
+    providers_map = {}
+    all_products = []
+
+    for prod in db_products:
+        if getattr(prod, 'last_sync_status', None) == 'OMITTED':
+            continue
+        meta = _classify_emoney_provider(prod)
+        slug = meta['slug']
+        name_upper = (prod.name or '').upper()
+        brand_upper = (prod.brand or '').replace('VIP-', '').strip().upper()
+        is_bebas = 'BEBAS' in name_upper
+        sub_tag = 'Bebas Nominal' if is_bebas else 'Top Up'
+
+        formatted = format_product_dict(prod, current_user, provider_tag=meta['tag'], extra={
+            'sub_tag': sub_tag,
+            'is_bebas': is_bebas,
+            'brand': brand_upper,
+            'provider_slug': slug,
+        })
+        all_products.append(formatted)
+
+        if slug not in providers_map:
+            providers_map[slug] = {
+                **meta,
+                'total_count': 0,
+                'active_count': 0,
+                'products': [],
+            }
+        providers_map[slug]['total_count'] += 1
+        if prod.is_active:
+            providers_map[slug]['active_count'] += 1
+        providers_map[slug]['products'].append(formatted)
+
+    providers_list = sorted(
+        providers_map.values(),
+        key=lambda p: (0 if p['active_count'] > 0 else 1, p['priority'], p['name'])
+    )
+    return providers_list, providers_map, all_products
+
+
+@user_bp.route('/kategori/emoney/<provider_slug>')
+@user_bp.route('/kategori/e-money/<provider_slug>')
+@user_bp.route('/kategori/e-wallet/<provider_slug>')
+def kategori_emoney_provider(provider_slug):
+    from app.services.setting_service import is_vip_reseller_enabled
+    vip_enabled = is_vip_reseller_enabled()
+    slug_clean = (provider_slug or '').strip().lower()
+    providers_list, providers_map, _ = _get_emoney_catalog(vip_enabled)
+
+    selected = providers_map.get(slug_clean)
+    if not selected:
+        # Coba cocokkan berdasarkan tag/nama bila URL memakai variasi kecil
+        for p in providers_list:
+            if p['tag'].lower().replace(' ', '-') == slug_clean or p['tag'].lower().replace(' ', '') == slug_clean:
+                selected = p
+                break
+
+    if not selected:
+        flash('Provider E-Wallet tidak ditemukan atau belum tersedia.', 'warning')
+        return redirect('/kategori/emoney')
+
+    return render_template(
+        'user/emoney.html',
+        products=selected['products'],
+        provider=selected,
+        title=f"TOP UP {selected['name'].upper()}",
+    )
+
 @user_bp.route('/kategori/<path:nama_kategori>')
 def lihat_kategori(nama_kategori):
     kat = nama_kategori.lower().strip()
@@ -534,59 +702,12 @@ def lihat_kategori(nama_kategori):
         )
         
     elif kat in ['emoney', 'e-money', 'e-wallet']:
-        kondisi_emoney = (
-            (
-                Product.category.ilike('%e-money%') |
-                Product.category.ilike('%emoney%') |
-                Product.category.ilike('%wallet%') |
-                Product.brand.in_(['DANA', 'OVO', 'SHOPEE PAY', 'GO PAY', 'E-MONEY', 'LINKAJA']) |
-                Product.name.ilike('DANA %') |
-                Product.name.ilike('% DANA %') |
-                Product.name.ilike('%gopay%') |
-                Product.name.ilike('%go pay%') |
-                Product.name.ilike('%ovo%') |
-                Product.name.ilike('%shopee%') |
-                Product.name.ilike('%linkaja%')
-            ) &
-            ~Product.name.ilike('%perdana%') &
-            ~Product.category.ilike('%perdana%')
+        providers_list, _, _ = _get_emoney_catalog(vip_enabled)
+        return render_template(
+            'user/emoney_hub.html',
+            providers=providers_list,
+            title='Top Up E-Wallet'
         )
-        if not vip_enabled:
-            kondisi_emoney = kondisi_emoney & ~Product.brand.ilike('VIP-%') & ~Product.name.ilike('%[VIP]%')
-        db_products = Product.query.filter(
-            kondisi_emoney
-        ).order_by(Product.is_active.desc(), Product.sell_price.asc()).all()
-
-        produk_final = []
-        for prod in db_products:
-            if getattr(prod, 'last_sync_status', None) == 'OMITTED':
-                continue
-            name_upper = (prod.name or '').upper()
-            brand_upper = (prod.brand or '').replace('VIP-', '').strip().upper()
-            
-            if 'DANA' in brand_upper or 'DANA' in name_upper:
-                provider_tag = 'DANA'
-            elif 'GO PAY' in brand_upper or 'GOPAY' in brand_upper or 'GOPAY' in name_upper or 'GO PAY' in name_upper:
-                provider_tag = 'GOPAY'
-            elif 'OVO' in brand_upper or 'OVO' in name_upper:
-                provider_tag = 'OVO'
-            elif 'SHOPEE' in brand_upper or 'SHOPEE' in name_upper:
-                provider_tag = 'SHOPEEPAY'
-            elif 'LINKAJA' in brand_upper or 'LINKAJA' in name_upper:
-                provider_tag = 'LINKAJA'
-            else:
-                provider_tag = brand_upper if brand_upper else 'E-MONEY'
-
-            is_bebas = 'BEBAS' in name_upper
-            sub_tag = 'Bebas Nominal' if is_bebas else 'Top Up'
-
-            produk_final.append(format_product_dict(prod, current_user, provider_tag=provider_tag, extra={
-                'sub_tag': sub_tag,
-                'is_bebas': is_bebas,
-                'brand': brand_upper
-            }))
-
-        return render_template('user/emoney.html', products=produk_final, title='E-WALLET & E-MONEY')
 
     elif kat in ['pln', 'token pln', 'token-pln']:
         kondisi_pln = (

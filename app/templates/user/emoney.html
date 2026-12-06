@@ -293,7 +293,7 @@
         border-radius: 14px; 
         padding: 12px; 
         border: 1px solid #e2e8f0; 
-        display: none; 
+        display: flex; 
         justify-content: space-between; 
         align-items: center; 
         box-shadow: 0 2px 6px rgba(0,0,0,0.02); 
@@ -652,15 +652,15 @@
 
 <!-- HEADER KATEGORI -->
 <div class="cat-header">
-    <a href="/" class="top-bar">
-        <i class="fas fa-arrow-left"></i><span>Kembali</span>
+    <a href="/kategori/emoney" class="top-bar">
+        <i class="fas fa-arrow-left"></i><span>Ganti E-Wallet</span>
     </a>
     <div class="cat-title-area">
         <div class="cat-title-wrap">
-            <div class="cat-icon"><i class="fas fa-wallet"></i></div>
+            <div class="cat-icon" style="background: rgba(255,255,255,0.22);"><i class="fas fa-wallet"></i></div>
             <div class="cat-name">
                 <h2 id="pageTitle">{{ title }}</h2>
-                <p>Top Up DANA, GoPay, OVO, ShopeePay, LinkAja 24 Jam</p>
+                <p>Masukkan nomor tujuan &amp; pilih nominal {{ provider.name if provider else 'E-Wallet' }}</p>
             </div>
         </div>
         {% if current_user.is_authenticated %}
@@ -678,35 +678,36 @@
 <!-- INPUT NOMOR HP / AKUN -->
 <div class="input-wrapper">
     <div class="input-label-row">
-        <label>Nomor HP / Akun Tujuan</label>
-        <span class="detected-badge" id="detectedBadge"></span>
+        <label>{{ provider.input_label if provider else 'Nomor HP / Akun Tujuan' }}</label>
+        <span class="detected-badge" id="detectedBadge" style="display:inline-flex; align-items:center; gap:5px; background:{{ provider.bg if provider else '#e6f7f5' }}; color:{{ provider.color if provider else '#00877a' }}; padding:3px 9px; border-radius:8px; font-size:11px; font-weight:800;">
+            <i class="fas fa-check-circle"></i> {{ provider.name if provider else 'E-Wallet' }}
+        </span>
     </div>
     <div class="input-box" id="inputContainer">
-        <input type="text" inputmode="numeric" id="noHpInput" placeholder="Contoh: 081234567890">
+        <input type="text" inputmode="numeric" id="noHpInput" placeholder="{{ provider.input_placeholder if provider else 'Contoh: 081234567890' }}">
         <div class="action-btn clear-btn" id="btnClear" onclick="clearInput()" title="Hapus"><i class="fas fa-times"></i></div>
         <div class="action-btn" onclick="pilihKontak()" title="Pilih dari Kontak HP"><i class="fas fa-address-book"></i></div>
     </div>
 </div>
 
-<!-- TABS OPERATOR / PROVIDER -->
-<div class="operator-tabs" id="opTabs">
-    <div class="tab-pill active" data-op="ALL"><i class="fas fa-layer-group"></i> SEMUA</div>
-    <div class="tab-pill" data-op="DANA"><i class="fas fa-tag"></i> DANA</div>
-    <div class="tab-pill" data-op="GOPAY"><i class="fas fa-tag"></i> GOPAY</div>
-    <div class="tab-pill" data-op="OVO"><i class="fas fa-tag"></i> OVO</div>
-    <div class="tab-pill" data-op="SHOPEEPAY"><i class="fas fa-tag"></i> SHOPEEPAY</div>
-    <div class="tab-pill" data-op="LINKAJA"><i class="fas fa-tag"></i> LINKAJA</div>
-    {% set has_bebas = products|selectattr('is_bebas')|list|length > 0 if products else false %}
-    {% if has_bebas %}
-    <div class="tab-pill" data-op="BEBAS"><i class="fas fa-sliders-h"></i> BEBAS NOMINAL</div>
-    {% endif %}
+<!-- STRIP KONFIRMASI PROVIDER AKTIF (ANTI SALAH PILIH) -->
+<div style="margin: 0 12px 12px 12px; padding: 10px 14px; background: #ffffff; border: 1.5px solid {{ provider.color if provider else '#00877a' }}33; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+    <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ provider.color if provider else '#00877a' }}; flex-shrink: 0;"></span>
+        <span style="font-size: 12.5px; font-weight: 800; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            Khusus Produk {{ provider.name if provider else 'E-Wallet' }} ({{ products|length if products else 0 }} nominal)
+        </span>
+    </div>
+    <a href="/kategori/emoney" style="font-size: 11.5px; font-weight: 800; color: #00877a; background: #e6f7f5; padding: 5px 10px; border-radius: 8px; text-decoration: none; white-space: nowrap; flex-shrink: 0;">
+        <i class="fas fa-exchange-alt"></i> Ganti
+    </a>
 </div>
 
 <!-- TOOLBAR (SEARCH, SORT, VIEW) -->
 <div class="filter-bar">
     <div class="search-box">
         <i class="fas fa-search"></i>
-        <input type="text" id="searchInput" placeholder="Cari nominal e-wallet (contoh: 20.000, 50.000)..." onkeyup="filterProduk()">
+        <input type="text" id="searchInput" placeholder="Cari nominal {{ provider.name if provider else 'e-wallet' }} (contoh: 20.000, 50.000)..." onkeyup="filterProduk()">
     </div>
     <div class="sort-container">
         <div class="tool-btn" id="btnSort" onclick="toggleSortMenu()" title="Urutkan"><i class="fas fa-sort-amount-down"></i></div>
@@ -723,22 +724,11 @@
 
 <!-- DAFTAR KARTU PRODUK -->
 <div class="product-container">
-    <!-- PANDUAN AWAL TAMPILAN BERSIH (RASA APLIKASI NATIVE PPOB) -->
-    <div id="initialGuideState" style="text-align: center; padding: 35px 18px; background: white; border-radius: 16px; border: 1.5px dashed #cbd5e1; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
-        <div style="width: 58px; height: 58px; background: #e6f7f5; color: #00877a; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,135,122,0.15);">
-            <i class="fas fa-wallet"></i>
-        </div>
-        <h4 style="margin: 0 0 6px 0; font-size: 14.5px; font-weight: 800; color: #1e293b;">Top Up Saldo E-Money</h4>
-        <p style="margin: 0 auto; font-size: 12px; color: #64748b; line-height: 1.5; max-width: 310px;">
-            Pilih jenis e-wallet pada tab di atas (DANA, OVO, GoPay, ShopeePay, dll.) atau masukkan nomor HP akun.
-        </p>
-    </div>
-
     <!-- NOTIFIKASI KETIKA PRODUK TIDAK DITEMUKAN -->
     <div id="emptyFilterState" style="display: none; text-align: center; padding: 35px 18px; background: white; border-radius: 16px; border: 1px solid #e2e8f0; margin-bottom: 20px;">
         <i class="fas fa-search" style="font-size: 32px; color: #cbd5e1; margin-bottom: 10px;"></i>
-        <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 800; color: #475569;">Produk E-Money Tidak Ditemukan</h4>
-        <p style="margin: 0; font-size: 12px; color: #94a3b8;">Tidak ada produk yang cocok dengan pencarian atau filter ini.</p>
+        <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 800; color: #475569;">Nominal {{ provider.name if provider else 'E-Wallet' }} Tidak Ditemukan</h4>
+        <p style="margin: 0; font-size: 12px; color: #94a3b8;">Coba kata kunci nominal lain (contoh: 10.000, 20.000, 50.000).</p>
     </div>
 
     <div class="product-list" id="daftarProduk">
@@ -935,9 +925,9 @@
 </div>
 
 <script>
-    // 1. KEMBALI KE HALAMAN UTAMA USER
+    // 1. KEMBALI KE PILIHAN PROVIDER E-WALLET
     function goBack() { 
-        window.location.href = '/'; 
+        window.location.href = '/kategori/emoney'; 
     }
 
     // 2. TOAST
@@ -979,89 +969,37 @@
     }
 
     // 4. CONTACT PICKER (NATIVE APK BRIDGE + WEB CONTACTS API + BUKU KONTAK)
+    const isPhoneProvider = {{ 'true' if (not provider or provider.is_phone) else 'false' }};
     async function pilihKontak() {
         if (typeof window.ipayPickContact === 'function') {
             await window.ipayPickContact('noHpInput', {
-                isPhone: true,
+                isPhone: isPhoneProvider,
                 onPicked: function() {
                     if (typeof btnClear !== 'undefined' && btnClear) btnClear.style.display = 'flex';
                     if (typeof filterProduk === 'function') filterProduk();
                 }
             });
         } else {
-            showToast('Ketik nomor HP langsung di kolom isian');
+            showToast('Ketik nomor tujuan langsung di kolom isian');
         }
     }
 
-    // 5. TABS PROVIDER (SAFE HORIZONTAL SCROLL)
-    function geserTabHorisontal(targetTab) {
-        const opTabs = document.querySelector('.operator-tabs');
-        if (opTabs && targetTab) {
-            const containerWidth = opTabs.clientWidth;
-            const tabOffset = targetTab.offsetLeft;
-            const tabWidth = targetTab.offsetWidth;
-            const scrollTarget = tabOffset - (containerWidth / 2) + (tabWidth / 2);
-            opTabs.scrollTo({
-                left: Math.max(0, scrollTarget),
-                behavior: 'smooth'
-            });
-        }
-    }
-
-    let activeOperator = 'ALL';
-    const pills = document.querySelectorAll('.tab-pill');
-
-    pills.forEach(pill => {
-        pill.addEventListener('click', function() {
-            pills.forEach(p => p.classList.remove('active'));
-            this.classList.add('active');
-            activeOperator = this.getAttribute('data-op');
-            geserTabHorisontal(this);
-            filterProduk();
-        });
-    });
-
-    // 6. FILTER PRODUK (DEBOUNCED & ZERO FORCED REFLOW)
+    // 5. FILTER PRODUK KHUSUS PROVIDER TERPILIH (DEBOUNCED & ZERO FORCED REFLOW)
     let searchDebounceTimer = null;
     function filterProduk() {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => {
-            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
             const items = document.querySelectorAll('.item-produk');
-            const guideState = document.getElementById('initialGuideState');
             const emptyFilterState = document.getElementById('emptyFilterState');
-            const elInput = document.getElementById('noHpInput');
-            const noHp = elInput ? elInput.value.trim() : '';
-
-            // Jika tab ALL dan nomor kosong dan query kosong, tampilkan guide state dan sembunyikan kartu
-            if (activeOperator === 'ALL' && (!noHp || noHp.length < 4) && !query) {
-                if (guideState) guideState.style.display = 'block';
-                if (emptyFilterState) emptyFilterState.style.display = 'none';
-                items.forEach(item => item.style.display = 'none');
-                return;
-            }
-
-            if (guideState) guideState.style.display = 'none';
 
             let visibleCount = 0;
             items.forEach(item => {
-                const provider = (item.getAttribute('data-provider') || '').toUpperCase();
-                const type = (item.getAttribute('data-type') || '').toUpperCase();
                 const nama = (item.getAttribute('data-nama') || '').toLowerCase();
-                const harga = (item.getAttribute('data-harga') || '').replace('.', '').toLowerCase();
+                const harga = (item.getAttribute('data-harga') || '').replace(/\./g, '').toLowerCase();
+                const matchSearch = !query || nama.includes(query) || harga.includes(query);
 
-                let matchOp = false;
-                if (activeOperator === 'ALL') {
-                    matchOp = true;
-                } else if (activeOperator === 'BEBAS') {
-                    matchOp = (type === 'BEBAS');
-                } else {
-                    matchOp = (provider === activeOperator);
-                }
-
-                let matchSearch = !query || nama.includes(query) || harga.includes(query);
-
-                if (matchOp && matchSearch) {
+                if (matchSearch) {
                     item.style.display = 'flex';
                     visibleCount++;
                 } else {
@@ -1070,7 +1008,7 @@
             });
 
             if (emptyFilterState) {
-                emptyFilterState.style.display = (visibleCount === 0) ? 'block' : 'none';
+                emptyFilterState.style.display = (items.length > 0 && visibleCount === 0) ? 'block' : 'none';
             }
         }, 120);
     }

@@ -1,0 +1,522 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - {{ store.name }}{% endblock %}
+
+{% block head %}
+<style>
+    :root {
+        --ew-teal: #00877a;
+        --ew-teal-dark: #00665c;
+        --ew-bg: #f4f7f9;
+        --ew-text: #1e293b;
+        --ew-muted: #64748b;
+    }
+
+    body {
+        background-color: var(--ew-bg);
+    }
+
+    /* HEADER TEAL KHAS IPAY */
+    .ew-header {
+        background: linear-gradient(135deg, #00877a 0%, #00665c 100%);
+        padding: 18px 18px 46px 18px;
+        color: #ffffff;
+        border-bottom-left-radius: 28px;
+        border-bottom-right-radius: 28px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 6px 20px rgba(0, 135, 122, 0.18);
+    }
+    .ew-header::after {
+        content: "";
+        position: absolute;
+        width: 170px;
+        height: 170px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.07);
+        right: -45px;
+        top: -25px;
+        pointer-events: none;
+    }
+    .ew-header-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        position: relative;
+        z-index: 2;
+    }
+    .ew-top-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    .ew-back-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        text-decoration: none;
+        flex-shrink: 0;
+        transition: background 0.18s;
+    }
+    .ew-back-btn:hover { background: rgba(255, 255, 255, 0.26); color: #ffffff; }
+    .ew-page-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.2px;
+        color: #ffffff;
+    }
+
+    .ew-balance-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .ew-balance-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        opacity: 0.85;
+        margin-bottom: 2px;
+    }
+    .ew-balance-value {
+        font-size: 22px;
+        font-weight: 900;
+        line-height: 1.15;
+        letter-spacing: -0.3px;
+    }
+    .ew-balance-value span {
+        font-size: 14px;
+        font-weight: 700;
+        opacity: 0.9;
+        margin-right: 2px;
+    }
+    .ew-topup-btn {
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.32);
+        color: #ffffff;
+        padding: 9px 15px;
+        border-radius: 12px;
+        font-size: 12.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.18s;
+    }
+    .ew-topup-btn:hover { background: rgba(255, 255, 255, 0.3); color: #ffffff; }
+
+    /* CONTAINER UTAMA */
+    .ew-content {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 0 14px 36px 14px;
+    }
+
+    /* FLOATING SEARCH BAR */
+    .ew-search-wrap {
+        margin: -24px 0 16px 0;
+        position: relative;
+        z-index: 5;
+    }
+    .ew-search-box {
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+        border: 1.5px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        height: 48px;
+        gap: 10px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .ew-search-box:focus-within {
+        border-color: var(--ew-teal);
+        box-shadow: 0 8px 22px rgba(0, 135, 122, 0.14);
+    }
+    .ew-search-box i.fa-search {
+        color: #94a3b8;
+        font-size: 15px;
+    }
+    .ew-search-input {
+        flex: 1;
+        border: none;
+        outline: none;
+        background: transparent;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ew-text);
+        min-width: 0;
+    }
+    .ew-search-input::placeholder {
+        color: #94a3b8;
+        font-weight: 600;
+    }
+    .ew-search-clear {
+        display: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: none;
+        background: #f1f5f9;
+        color: #64748b;
+        font-size: 12px;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* KARTU GRID PROVIDER */
+    .ew-card {
+        background: #ffffff;
+        border-radius: 22px;
+        padding: 18px 14px 20px 14px;
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+        border: 1px solid #edf2f7;
+    }
+    .ew-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding: 0 4px;
+    }
+    .ew-card-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--ew-text);
+    }
+    .ew-count-pill {
+        background: #e6f7f5;
+        color: #00796b;
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 5px 11px;
+        border-radius: 10px;
+        white-space: nowrap;
+    }
+
+    .ew-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px 8px;
+    }
+    @media (min-width: 375px) {
+        .ew-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px 8px;
+        }
+    }
+    @media (min-width: 640px) {
+        .ew-card { padding: 22px 20px 24px 20px; }
+        .ew-grid {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 18px 12px;
+        }
+    }
+    @media (min-width: 900px) {
+        .ew-grid {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+    }
+
+    /* ITEM PROVIDER */
+    .ew-provider-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        text-decoration: none;
+        color: var(--ew-text);
+        padding: 6px 4px;
+        border-radius: 16px;
+        transition: transform 0.16s ease, background-color 0.16s ease;
+        position: relative;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .ew-provider-item:hover {
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+    .ew-provider-item:active {
+        transform: scale(0.95);
+        background-color: #f0fdfa;
+    }
+    .ew-provider-item.is-offline {
+        opacity: 0.6;
+    }
+
+    .ew-icon-box {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+        background: #f8fafc;
+        border: 1.5px solid #eef2f6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 8px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+        position: relative;
+        overflow: hidden;
+        transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .ew-provider-item:hover .ew-icon-box {
+        border-color: rgba(0, 135, 122, 0.35);
+        box-shadow: 0 6px 14px rgba(0, 135, 122, 0.12);
+    }
+
+    .ew-brand-emblem {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        letter-spacing: -0.4px;
+        line-height: 1.05;
+        user-select: none;
+    }
+    .ew-brand-text {
+        font-size: 11px;
+        font-weight: 900;
+        text-align: center;
+        word-break: break-word;
+        padding: 0 2px;
+    }
+    .ew-provider-name {
+        font-size: 12px;
+        font-weight: 800;
+        color: #1e293b;
+        line-height: 1.25;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .ew-offline-tag {
+        margin-top: 3px;
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #dc2626;
+        background: #fee2e2;
+        padding: 1px 6px;
+        border-radius: 6px;
+    }
+
+    /* EMPTY STATE */
+    .ew-empty {
+        text-align: center;
+        padding: 36px 16px;
+        color: var(--ew-muted);
+    }
+    .ew-empty i {
+        font-size: 34px;
+        color: #cbd5e1;
+        margin-bottom: 10px;
+        display: block;
+    }
+    .ew-empty h4 {
+        margin: 0 0 4px 0;
+        font-size: 14.5px;
+        font-weight: 800;
+        color: #475569;
+    }
+    .ew-empty p {
+        margin: 0;
+        font-size: 12.5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- HEADER TEAL IPAY -->
+<div class="ew-header">
+    <div class="ew-header-inner">
+        <div class="ew-top-row">
+            <a href="/" class="ew-back-btn" aria-label="Kembali">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <h1 class="ew-page-title">Top Up E-Wallet &amp; E-Money</h1>
+        </div>
+        <div class="ew-balance-row">
+            <div>
+                <div class="ew-balance-label">Saldo Utama</div>
+                <div class="ew-balance-value">
+                    <span>Rp</span>{{ "{:,.0f}".format(current_user.balance)|replace(',', '.') if current_user.is_authenticated else '0' }}
+                </div>
+            </div>
+            {% if current_user.is_authenticated %}
+            <a href="/deposit" class="ew-topup-btn">
+                <i class="fas fa-wallet"></i> Isi Saldo
+            </a>
+            {% else %}
+            <a href="/login" class="ew-topup-btn">
+                <i class="fas fa-sign-in-alt"></i> Masuk
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- KONTEN UTAMA (SEARCH + GRID PROVIDER) -->
+<div class="ew-content">
+    <!-- SEARCH BAR -->
+    <div class="ew-search-wrap">
+        <div class="ew-search-box">
+            <i class="fas fa-search"></i>
+            <input type="text"
+                   id="ewSearchInput"
+                   class="ew-search-input"
+                   placeholder="Cari layanan (DANA, GoPay, OVO, ShopeePay...)"
+                   autocomplete="off"
+                   oninput="filterEwProviders()">
+            <button type="button" id="ewSearchClear" class="ew-search-clear" onclick="clearEwSearch()" aria-label="Hapus pencarian">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- KARTU KATEGORI LAYANAN -->
+    <div class="ew-card">
+        <div class="ew-card-head">
+            <h2 class="ew-card-title">Pilih Provider E-Wallet</h2>
+            <span class="ew-count-pill" id="ewCountPill">{{ providers|length }} Layanan</span>
+        </div>
+
+        {% if providers %}
+        <div class="ew-grid" id="ewProviderGrid">
+            {% for p in providers %}
+            <a href="/kategori/emoney/{{ p.slug }}"
+               class="ew-provider-item {% if p.active_count == 0 %}is-offline{% endif %}"
+               data-name="{{ p.name|lower }} {{ p.tag|lower }} {{ p.slug|lower }}">
+                <div class="ew-icon-box" style="background: {{ p.bg }}; border-color: {{ p.color }}26;">
+                    {% if p.slug == 'dana' %}
+                    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                        <circle cx="18" cy="18" r="16" fill="#118EEA"/>
+                        <path d="M9 15.5C12.5 13 16 13 18 15.2C20 17.4 23.5 17.4 27 15V21C23.5 23.4 20 23.4 18 21.2C16 19 12.5 19 9 21.5V15.5Z" fill="#FFFFFF"/>
+                    </svg>
+                    {% elif p.slug == 'ovo' %}
+                    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                        <circle cx="18" cy="18" r="16" fill="#4C3494"/>
+                        <circle cx="18" cy="18" r="8.2" stroke="#FFFFFF" stroke-width="4.2"/>
+                    </svg>
+                    {% elif p.slug == 'gopay' %}
+                    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                        <rect x="4" y="8" width="28" height="20" rx="6" fill="#00AED6"/>
+                        <rect x="19" y="14.5" width="13" height="7" rx="3.5" fill="#0081A7"/>
+                        <circle cx="23.5" cy="18" r="2.2" fill="#FFFFFF"/>
+                    </svg>
+                    {% elif p.slug == 'gopay-driver' %}
+                    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                        <circle cx="18" cy="18" r="16" fill="#00AA13"/>
+                        <path d="M18 10A8 8 0 1 0 25.4 21H21.2A4.2 4.2 0 1 1 18 13.8V10Z" fill="#FFFFFF"/>
+                        <circle cx="18" cy="18" r="2.4" fill="#FFFFFF"/>
+                    </svg>
+                    {% elif p.slug == 'shopeepay' %}
+                    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                        <rect x="5" y="10" width="26" height="21" rx="5" fill="#EE4D2D"/>
+                        <path d="M13 11V9.5C13 6.7 15.2 4.5 18 4.5C20.8 4.5 23 6.7 23 9.5V11" stroke="#EE4D2D" stroke-width="2.6" stroke-linecap="round"/>
+                        <text x="18" y="25.5" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="900" font-family="Nunito, sans-serif">S</text>
+                    </svg>
+                    {% elif p.slug == 'linkaja' %}
+                    <div class="ew-brand-emblem" style="background: #E31E24; color: #FFFFFF; width: 42px; height: 42px; border-radius: 12px;">
+                        <span style="font-size: 10px; font-weight: 900; line-height: 1.05;">Link<br>Aja!</span>
+                    </div>
+                    {% elif p.slug in ['grab', 'grab-driver'] %}
+                    <div class="ew-brand-emblem" style="background: #00B14F; color: #FFFFFF; width: 42px; height: 42px; border-radius: 12px;">
+                        <span style="font-size: 10.5px; font-weight: 900;">{{ 'Grab' if p.slug == 'grab' else 'GrabD' }}</span>
+                    </div>
+                    {% elif p.slug == 'maxim' %}
+                    <div class="ew-brand-emblem" style="background: #FACC15; color: #111827; width: 42px; height: 42px; border-radius: 12px;">
+                        <span style="font-size: 10px; font-weight: 900;">maxim</span>
+                    </div>
+                    {% elif p.slug in ['mandiri-etoll', 'brizzi', 'tapcash', 'flazz'] %}
+                    <div class="ew-brand-emblem" style="background: {{ p.color }}; color: #FFFFFF; width: 44px; height: 34px; border-radius: 9px; flex-direction: column;">
+                        <i class="fas fa-credit-card" style="font-size: 11px; margin-bottom: 1px;"></i>
+                        <span style="font-size: 8px; font-weight: 900;">{{ p.short }}</span>
+                    </div>
+                    {% else %}
+                    <div class="ew-brand-emblem" style="background: {{ p.color }}; color: #FFFFFF; width: 42px; height: 42px; border-radius: 12px;">
+                        <span class="ew-brand-text">{{ p.short }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                <span class="ew-provider-name">{{ p.name }}</span>
+                {% if p.active_count == 0 %}
+                <span class="ew-offline-tag">Gangguan</span>
+                {% endif %}
+            </a>
+            {% endfor %}
+        </div>
+
+        <div id="ewEmptySearch" class="ew-empty" style="display: none;">
+            <i class="fas fa-search"></i>
+            <h4>Layanan Tidak Ditemukan</h4>
+            <p>Coba kata kunci lain (misal: DANA, GoPay, OVO, ShopeePay).</p>
+        </div>
+        {% else %}
+        <div class="ew-empty">
+            <i class="fas fa-wallet"></i>
+            <h4>Belum Ada Layanan E-Wallet Aktif</h4>
+            <p>Silakan sinkronkan katalog produk dari panel admin terlebih dahulu.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function filterEwProviders() {
+    var input = document.getElementById('ewSearchInput');
+    var clearBtn = document.getElementById('ewSearchClear');
+    var items = document.querySelectorAll('.ew-provider-item');
+    var emptyBox = document.getElementById('ewEmptySearch');
+    var countPill = document.getElementById('ewCountPill');
+
+    var q = (input ? input.value : '').toLowerCase().trim();
+    if (clearBtn) {
+        clearBtn.style.display = q.length > 0 ? 'flex' : 'none';
+    }
+
+    var visible = 0;
+    items.forEach(function(el) {
+        var hay = el.getAttribute('data-name') || '';
+        if (!q || hay.indexOf(q) !== -1) {
+            el.style.display = 'flex';
+            visible++;
+        } else {
+            el.style.display = 'none';
+        }
+    });
+
+    if (countPill) {
+        countPill.textContent = visible + ' Layanan';
+    }
+    if (emptyBox) {
+        emptyBox.style.display = (items.length > 0 && visible === 0) ? 'block' : 'none';
+    }
+}
+
+function clearEwSearch() {
+    var input = document.getElementById('ewSearchInput');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    filterEwProviders();
+}
+</script>
+{% endblock %}
