@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../config/app_config.dart';
 import 'storage_service.dart';
@@ -139,10 +140,16 @@ class FcmService {
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
   final StreamController<NotificationTapAction> _tapController =
       StreamController<NotificationTapAction>.broadcast();
+  final StreamController<String> _tokenController =
+      StreamController<String>.broadcast();
 
   bool _isInitialized = false;
+  bool _initStarted = false;
   bool _localNotifReady = false;
+  bool _permissionRequested = false;
+  bool _topicsSubscribed = false;
   String? _fcmToken;
+  String _statusDetail = 'initializing';
   NotificationTapAction? _pendingTapAction;
 
   FcmService._();
@@ -154,7 +161,9 @@ class FcmService {
 
   String? get fcmToken => _fcmToken;
   bool get isInitialized => _isInitialized;
+  String get statusDetail => _statusDetail;
   Stream<NotificationTapAction> get onNotificationTap => _tapController.stream;
+  Stream<String> get onTokenReady => _tokenController.stream;
 
   /// Mengambil dan menghapus aksi tap tertunda (mis. saat app dibuka dari kondisi mati)
   NotificationTapAction? consumePendingTapAction() {
@@ -163,85 +172,165 @@ class FcmService {
     return action;
   }
 
-  /// Inisialisasi Local Notification Channels & Firebase Cloud Messaging secara aman
+  /// Inisialisasi aman TANPA dialog permission blocking sebelum Activity/UI siap.
+  /// Urutan wajib: Local Channels -> Firebase.initializeApp -> Listeners -> Token + Retry -> Topics.
   Future<void> init() async {
-    await _initLocalNotifications();
+    if (_initStarted) return;
+    _initStarted = true;
 
+    // 1. Buat Android Notification Channels terlebih dahulu (NON-BLOCKING, tanpa minta permission di sini!)
+    await _initLocalNotificationsChannelsOnly();
+
+    // 2. Inisialisasi Firebase Core
     try {
-      await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
       _isInitialized = true;
+      _statusDetail = 'firebase_ready';
       debugPrint('[FCM] Firebase successfully initialized.');
+    } catch (e) {
+      _statusDetail = 'firebase_init_failed';
+      debugPrint('[FCM] Firebase.initializeApp skipped/failed: $e');
+      return;
+    }
 
-      final messaging = FirebaseMessaging.instance;
+    final messaging = FirebaseMessaging.instance;
 
-      // Minta izin notifikasi (Android 13+ POST_NOTIFICATIONS & iOS)
-      final settings = await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        announcement: false,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-      );
-      debugPrint('[FCM] Notification authorization status: ${settings.authorizationStatus}');
-
-      // Tampilkan notifikasi di foreground juga pada iOS jika nanti dipakai
+    // 3. Pasang seluruh listener FCM segera agar tidak ada pesan yang terlewat
+    try {
       await messaging.setForegroundNotificationPresentationOptions(
         alert: true,
         badge: true,
         sound: true,
       );
+    } catch (_) {}
 
-      // Subscribe ke topic global agar semua HP otomatis terima broadcast & info update APK
-      try {
-        await messaging.subscribeToTopic('ipay_all');
-        await messaging.subscribeToTopic('ipay_updates');
-        debugPrint('[FCM] Subscribed to topics: ipay_all, ipay_updates');
-      } catch (topicErr) {
-        debugPrint('[FCM] Topic subscription warning: $topicErr');
-      }
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      debugPrint('[FCM] Foreground message: ${message.notification?.title ?? message.data['title']}');
+      showRichLocalNotification(message);
+    });
 
-      // Ambil FCM Token perangkat & daftarkan ke backend
-      _fcmToken = await messaging.getToken();
-      if (_fcmToken != null && _fcmToken!.isNotEmpty) {
-        debugPrint('[FCM] Token retrieved (${_fcmToken!.length} chars).');
-        await StorageService.instance.setString('gt_fcm_token', _fcmToken!);
-        unawaited(_registerTokenToBackend(_fcmToken!));
-      }
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      debugPrint('[FCM] Notification tapped (background): ${message.data}');
+      _emitTapAction(NotificationTapAction.fromMap(_extractPayloadData(message)));
+    });
 
-      // Dengarkan jika token di-refresh oleh Google Play Services
-      messaging.onTokenRefresh.listen((newToken) async {
-        _fcmToken = newToken;
-        await StorageService.instance.setString('gt_fcm_token', newToken);
-        debugPrint('[FCM] Token refreshed.');
-        unawaited(_registerTokenToBackend(newToken));
-      });
-
-      // 1. Pesan masuk saat aplikasi sedang dibuka (FOREGROUND) -> Tampilkan Heads-Up Banner + BigText
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint('[FCM] Foreground message: ${message.notification?.title ?? message.data['title']}');
-        showRichLocalNotification(message);
-      });
-
-      // 2. Pengguna mengetuk notifikasi saat aplikasi di BACKGROUND
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        debugPrint('[FCM] Notification tapped (background): ${message.data}');
-        _emitTapAction(NotificationTapAction.fromMap(_extractPayloadData(message)));
-      });
-
-      // 3. Pengguna membuka aplikasi dari notifikasi saat aplikasi MATI (TERMINATED)
+    try {
       final initialMessage = await messaging.getInitialMessage();
       if (initialMessage != null) {
         debugPrint('[FCM] App launched from notification: ${initialMessage.data}');
         _emitTapAction(NotificationTapAction.fromMap(_extractPayloadData(initialMessage)));
       }
     } catch (e) {
-      debugPrint('[FCM] Notice: Firebase initialization skipped or google-services.json not yet added ($e). App will run normally.');
+      debugPrint('[FCM] getInitialMessage warning: $e');
+    }
+
+    messaging.onTokenRefresh.listen((newToken) async {
+      if (newToken.isEmpty) return;
+      await _onTokenObtained(newToken);
+    });
+
+    // 4. Ambil FCM Token dengan retry otomatis (tahan cold-start Google Play Services)
+    await _fetchAndSyncTokenWithRetry(messaging);
+
+    // 5. Subscribe ke topic global (ipay_all & ipay_updates) dengan retry otomatis
+    await _subscribeTopicsWithRetry(messaging);
+  }
+
+  /// Meminta izin notifikasi Android 13+ (POST_NOTIFICATIONS) SETELAH UI/Activity pertama tampil.
+  /// Aman dari deadlock pre-Activity dan tidak bentrok dengan FirebaseMessaging.requestPermission().
+  Future<void> requestNotificationPermissionAfterUiReady() async {
+    if (_permissionRequested) return;
+    _permissionRequested = true;
+
+    try {
+      if (Platform.isAndroid) {
+        final status = await Permission.notification.status;
+        if (!status.isGranted) {
+          final res = await Permission.notification.request();
+          debugPrint('[FCM] Android POST_NOTIFICATIONS permission result: $res');
+        } else {
+          debugPrint('[FCM] Android POST_NOTIFICATIONS already granted.');
+        }
+      } else if (_isInitialized) {
+        final settings = await FirebaseMessaging.instance.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+        debugPrint('[FCM] iOS notification permission: ${settings.authorizationStatus}');
+      }
+    } catch (e) {
+      debugPrint('[FCM] Permission request warning: $e');
+    }
+
+    // Setelah dialog izin selesai, pastikan token & topic tersinkronisasi
+    if (_isInitialized) {
+      final messaging = FirebaseMessaging.instance;
+      if (_fcmToken == null || _fcmToken!.isEmpty) {
+        unawaited(_fetchAndSyncTokenWithRetry(messaging));
+      } else {
+        unawaited(_registerTokenToBackend(_fcmToken!));
+      }
+      if (!_topicsSubscribed) {
+        unawaited(_subscribeTopicsWithRetry(messaging));
+      }
     }
   }
 
-  Future<void> _initLocalNotifications() async {
+  Future<void> _fetchAndSyncTokenWithRetry(FirebaseMessaging messaging) async {
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      try {
+        final token = await messaging.getToken().timeout(const Duration(seconds: 12));
+        if (token != null && token.isNotEmpty) {
+          await _onTokenObtained(token);
+          return;
+        }
+      } catch (e) {
+        debugPrint('[FCM] getToken attempt $attempt failed: $e');
+      }
+      if (attempt < 3) {
+        await Future.delayed(Duration(seconds: attempt * 3));
+      }
+    }
+    if (_fcmToken == null || _fcmToken!.isEmpty) {
+      _statusDetail = 'token_unavailable';
+    }
+  }
+
+  Future<void> _onTokenObtained(String token) async {
+    _fcmToken = token;
+    _statusDetail = 'active';
+    debugPrint('[FCM] Token obtained (${token.length} chars).');
+    try {
+      await StorageService.instance.setString('gt_fcm_token', token);
+    } catch (_) {}
+
+    if (!_tokenController.isClosed) {
+      _tokenController.add(token);
+    }
+    await _registerTokenToBackend(token);
+  }
+
+  Future<void> _subscribeTopicsWithRetry(FirebaseMessaging messaging) async {
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await messaging.subscribeToTopic('ipay_all').timeout(const Duration(seconds: 12));
+        await messaging.subscribeToTopic('ipay_updates').timeout(const Duration(seconds: 12));
+        _topicsSubscribed = true;
+        debugPrint('[FCM] Subscribed to topics: ipay_all, ipay_updates');
+        return;
+      } catch (e) {
+        debugPrint('[FCM] Topic subscribe attempt $attempt warning: $e');
+      }
+      if (attempt < 3) {
+        await Future.delayed(Duration(seconds: attempt * 3));
+      }
+    }
+  }
+
+  Future<void> _initLocalNotificationsChannelsOnly() async {
     if (_localNotifReady) return;
     try {
       const androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
@@ -264,15 +353,13 @@ class FcmService {
         },
       );
 
-      // Daftarkan seluruh Android Notification Channels (Android 8.0+)
+      // Daftarkan seluruh Android Notification Channels (Android 8.0+) — TANPA requestNotificationsPermission di sini
       final androidPlugin = _localNotifications
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       if (androidPlugin != null) {
         for (final channel in IpayNotificationChannels.all) {
           await androidPlugin.createNotificationChannel(channel);
         }
-        // Pastikan izin POST_NOTIFICATIONS diminta pada Android 13+
-        await androidPlugin.requestNotificationsPermission();
       }
 
       _localNotifReady = true;
@@ -302,7 +389,7 @@ class FcmService {
   /// Menampilkan banner heads-up Android informatif yang bisa diperluas (BigTextStyle)
   Future<void> showRichLocalNotification(RemoteMessage message) async {
     if (!_localNotifReady) {
-      await _initLocalNotifications();
+      await _initLocalNotificationsChannelsOnly();
     }
     if (!_localNotifReady) return;
 
@@ -344,46 +431,65 @@ class FcmService {
     );
   }
 
-  /// Mendaftarkan token perangkat ke backend Flask secara langsung (tanpa menunggu login)
+  /// Mendaftarkan token perangkat ke backend Flask secara langsung (dengan 2x retry)
   Future<void> _registerTokenToBackend(String token) async {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 6);
-    try {
-      final uri = Uri.parse('${AppConfig.baseUrl}/api/fcm/register');
-      final request = await client.postUrl(uri);
-      request.headers.set('Content-Type', 'application/json; charset=utf-8');
-      request.headers.set('User-Agent', 'IPAY_NATIVE_APP/${AppConfig.appVersion}');
-      final body = jsonEncode({
-        'token': token,
-        'platform': Platform.isIOS ? 'ios' : 'android',
-        'app_version': AppConfig.appVersion,
-      });
-      request.add(utf8.encode(body));
-      final response = await request.close().timeout(const Duration(seconds: 6));
-      await response.drain<void>();
-      debugPrint('[FCM] Direct token sync HTTP ${response.statusCode}');
-    } catch (e) {
-      debugPrint('[FCM] Direct token sync skipped: $e');
-    } finally {
-      client.close();
+    for (int attempt = 1; attempt <= 2; attempt++) {
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 8);
+      try {
+        final uri = Uri.parse('${AppConfig.baseUrl}/api/fcm/register');
+        final request = await client.postUrl(uri);
+        request.headers.set('Content-Type', 'application/json; charset=utf-8');
+        request.headers.set('User-Agent', 'IPAY_NATIVE_APP/${AppConfig.appVersion}');
+        final body = jsonEncode({
+          'token': token,
+          'platform': Platform.isIOS ? 'ios' : 'android',
+          'app_version': AppConfig.appVersion,
+        });
+        request.add(utf8.encode(body));
+        final response = await request.close().timeout(const Duration(seconds: 8));
+        await response.drain<void>();
+        debugPrint('[FCM] Direct token sync HTTP ${response.statusCode}');
+        if (response.statusCode == 200) {
+          client.close();
+          return;
+        }
+      } catch (e) {
+        debugPrint('[FCM] Direct token sync attempt $attempt error: $e');
+      } finally {
+        client.close();
+      }
+      if (attempt < 2) {
+        await Future.delayed(const Duration(seconds: 3));
+      }
     }
   }
 
   /// Menyuntikkan (Inject) FCM_TOKEN ke dalam sesi WebView agar terikat dengan akun yang sedang login
   Future<void> injectTokenToWeb(WebViewController controller) async {
     final token = _fcmToken ?? await StorageService.instance.getString('gt_fcm_token');
-    if (token == null || token.isEmpty) return;
+    final hasToken = token != null && token.isNotEmpty;
+    final safeToken = hasToken ? token.replaceAll("'", '').replaceAll('"', '').replaceAll('\n', '') : '';
 
-    final safeToken = token.replaceAll("'", '').replaceAll('"', '').replaceAll('\n', '');
     try {
+      final badgeHtml = hasToken
+          ? '<span style="color:#008779; background:#e6f7f5; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">✅ Aktif (FCM v${AppConfig.appVersion})</span>'
+          : '<span style="color:#b45309; background:#fef3c7; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">⏳ Menghubungkan FCM...</span>';
+
       final jsCode = """
         (function() {
+          window.IPAY_FCM_ACTIVE = ${_isInitialized && hasToken ? 'true' : 'false'};
+          window.IPAY_FCM_STATUS = '$_statusDetail';
+          document.querySelectorAll('#profil-status-notif').forEach(function(el) {
+            el.innerHTML = '$badgeHtml';
+          });
+          ${hasToken ? """
           window.GARUDATEL_FCM_TOKEN = '$safeToken';
-          window.IPAY_FCM_ACTIVE = ${_isInitialized ? 'true' : 'false'};
           if (typeof window.onReceiveFcmToken === 'function') {
             window.onReceiveFcmToken('$safeToken');
           }
           window.dispatchEvent(new CustomEvent('fcm_token_ready', { detail: { token: '$safeToken' } }));
+          """ : ""}
         })();
       """;
 

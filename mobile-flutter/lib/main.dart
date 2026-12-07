@@ -26,11 +26,9 @@ void main() async {
     ),
   );
 
-  // Inisialisasi Layanan Native Storage & FCM secara paralel agar first-paint instan
-  Future.wait([
-    StorageService.instance.init(),
-    FcmService.instance.init(),
-  ]);
+  // Inisialisasi Native Storage lebih dulu agar siap menyimpan token FCM, lalu jalankan FCM non-blocking
+  await StorageService.instance.init();
+  FcmService.instance.init();
 
   runApp(
     MultiProvider(

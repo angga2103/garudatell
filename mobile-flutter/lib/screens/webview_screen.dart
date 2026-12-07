@@ -32,18 +32,32 @@ class _WebViewScreenState extends State<WebViewScreen> {
   String _errorMessage = '';
   bool _hasCheckedInitialUpdate = false;
   StreamSubscription<NotificationTapAction>? _notifTapSub;
+  StreamSubscription<String>? _fcmTokenSub;
 
   @override
   void initState() {
     super.initState();
     _initWebView();
     _initNotificationTapListener();
+    // Minta izin notifikasi Android 13+ dengan aman SETELAH UI pertama selesai dirender
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          FcmService.instance.requestNotificationPermissionAfterUiReady();
+        }
+      });
+    });
   }
 
   void _initNotificationTapListener() {
     _notifTapSub = FcmService.instance.onNotificationTap.listen((action) {
       if (!mounted) return;
       _handleNotificationTapAction(action);
+    });
+    // Begitu token FCM baru tiba/refresh, langsung suntikkan ke WebView agar langsung terikat dengan akun login
+    _fcmTokenSub = FcmService.instance.onTokenReady.listen((_) {
+      if (!mounted) return;
+      FcmService.instance.injectTokenToWeb(_controller);
     });
   }
 
@@ -87,6 +101,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
   @override
   void dispose() {
     _notifTapSub?.cancel();
+    _fcmTokenSub?.cancel();
     super.dispose();
   }
 
@@ -254,13 +269,6 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   if (!el.dataset.fixed) {
                     el.dataset.fixed = 'true';
                     el.innerHTML = '<span style="color:#008779; background:#e6f7f5; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">✅ Terpasang (APK Native)</span>';
-                  }
-                });
-                var notif = document.querySelectorAll('#profil-status-notif');
-                notif.forEach(function(el) {
-                  if (!el.dataset.fixed) {
-                    el.dataset.fixed = 'true';
-                    el.innerHTML = '<span style="color:#008779; background:#e6f7f5; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">✅ Aktif (FCM Native)</span>';
                   }
                 });
 
