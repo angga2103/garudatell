@@ -218,6 +218,13 @@ def broadcast_apk_update_notification(tag_name):
         db.session.add(notif)
         db.session.commit()
         logger.info(f"[APK_SYNC] Sukses membuat notifikasi broadcast rilis {tag_name} di Web iPay.")
+
+        # Otomatis kirim Push Notification ke seluruh HP Android (Topic ipay_all)
+        try:
+            from app.services.fcm_service import async_push_inapp_notification
+            async_push_inapp_notification(notif)
+        except Exception as fcm_err:
+            logger.warning(f"[APK_SYNC] Skip FCM push broadcast APK: {fcm_err}")
     except Exception as e:
         logger.error(f"[APK_SYNC] Gagal membuat notifikasi broadcast APK: {e}")
 

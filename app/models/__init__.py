@@ -19,7 +19,8 @@ from app.models.inquiry import PostpaidInquiry
 from app.models.device_session_log import DeviceSessionLog
 from app.models.merchant import MerchantApiKey
 from app.models.bundling import PromoBundle
+from app.models.push_token import DevicePushToken
 
-__all__ = ['Admin', 'User', 'Product', 'Transaction', 'MarginTier', 'OtpCode', 'OtpManualRequest', 'Banner', 'BroadcastLog', 'DigiDepositTicket', 'PointLog', 'Setting', 'Notification', 'NotificationRead', 'SupportTicket', 'MuslimTrackRecord', 'CommissionLog', 'TrustedDevice', 'PostpaidInquiry', 'DeviceSessionLog', 'MerchantApiKey', 'PromoBundle']
+__all__ = ['Admin', 'User', 'Product', 'Transaction', 'MarginTier', 'OtpCode', 'OtpManualRequest', 'Banner', 'BroadcastLog', 'DigiDepositTicket', 'PointLog', 'Setting', 'Notification', 'NotificationRead', 'SupportTicket', 'MuslimTrackRecord', 'CommissionLog', 'TrustedDevice', 'PostpaidInquiry', 'DeviceSessionLog', 'MerchantApiKey', 'PromoBundle', 'DevicePushToken']
 
 

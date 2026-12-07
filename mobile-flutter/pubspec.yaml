@@ -2,7 +2,7 @@ name: mobile_flutter
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2.3.3+29
+version: 2.3.4+30
 
 environment:
   sdk: ^3.13.4
@@ -26,6 +26,7 @@ dependencies:
   url_launcher: ^6.3.1
   firebase_core: ^3.12.1
   firebase_messaging: ^15.2.4
+  flutter_local_notifications: ^18.0.1
 
   # Offline POS & Excel Database
   sqflite: ^2.3.3+1

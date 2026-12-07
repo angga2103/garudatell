@@ -574,6 +574,7 @@ def handle_cs_bot_update(app, update, bot_token=None):
                         f"Halo kak, laporan komplain untuk transaksi {trx.ref_id} telah kami teruskan langsung ke pihak "
                         f"Biller/Seller ({seller_name}). Mohon ditunggu update selanjutnya ya kak 🙏"
                     )
+                    notif = None
                     if not ticket.admin_reply:
                         ticket.admin_reply = auto_member_note
                         ticket.admin_replied_at = datetime.utcnow()
@@ -592,6 +593,12 @@ def handle_cs_bot_update(app, update, bot_token=None):
                             except Exception:
                                 pass
                     db.session.commit()
+                    if notif:
+                        try:
+                            from app.services.fcm_service import async_push_inapp_notification
+                            async_push_inapp_notification(notif)
+                        except Exception:
+                            pass
 
                     answer_cb(f"Komplain berhasil dikirim ke WA Seller {seller_name}!")
                     send_tg_msg(
@@ -659,6 +666,7 @@ def handle_cs_bot_update(app, update, bot_token=None):
                     ticket.admin_name = admin_name
 
                     # Tambahkan notifikasi in-app untuk user
+                    notif = None
                     if ticket.user_id:
                         try:
                             notif = Notification(
@@ -674,6 +682,12 @@ def handle_cs_bot_update(app, update, bot_token=None):
                             pass
 
                     db.session.commit()
+                    if notif:
+                        try:
+                            from app.services.fcm_service import async_push_inapp_notification
+                            async_push_inapp_notification(notif)
+                        except Exception:
+                            pass
                     logger.info(f"[Bot 1 CS] Tiket #{ticket.ticket_number} berhasil diupdate via template '{tpl_type}' oleh {admin_name}")
 
                     answer_cb(f"Tiket #{ticket_num} diupdate ke {action_label}!")
@@ -819,6 +833,7 @@ def handle_cs_bot_update(app, update, bot_token=None):
                 ticket.admin_name = admin_name
 
                 # Buat notifikasi in-app
+                notif = None
                 if ticket.user_id:
                     try:
                         notif = Notification(
@@ -834,6 +849,12 @@ def handle_cs_bot_update(app, update, bot_token=None):
                         pass
 
                 db.session.commit()
+                if notif:
+                    try:
+                        from app.services.fcm_service import async_push_inapp_notification
+                        async_push_inapp_notification(notif)
+                    except Exception:
+                        pass
                 logger.info(f"[Bot 1 CS] Balasan admin '{reply_content[:40]}...' tersimpan untuk tiket #{ticket.ticket_number} oleh {admin_name}")
 
                 st_badge = "✅ SELESAI" if ticket.status == 'RESOLVED' else "⏳ SEDANG DIPROSES"
@@ -1139,6 +1160,13 @@ def async_send_trx_notification(trx, title="TRANSAKSI MASUK"):
         proxy = TrxProxy(trx_snapshot)
         thread = threading.Thread(target=send_trx_notification, args=(proxy, title), daemon=True)
         thread.start()
+
+        # Kirim juga Push Notification Android real-time ke pengguna terkait (Sukses/Gagal/Deposit Masuk)
+        try:
+            from app.services.fcm_service import async_push_transaction_event
+            async_push_transaction_event(proxy, event_title=title)
+        except Exception as fcm_err:
+            logger.debug(f"[FCM Trx Hook] Skip: {fcm_err}")
         return True
     except Exception as e:
         logger.error(f"[Bot 2 Async] Error starting notification thread: {e}")
@@ -1198,6 +1226,16 @@ def async_send_vip_commission_claim_notification(user_name, user_phone, user_id,
             daemon=True
         )
         thread.start()
+        try:
+            from app.services.fcm_service import async_push_reward_event, _format_rupiah
+            async_push_reward_event(
+                user_id=user_id,
+                title=f"👑 Komisi VIP Cair +{_format_rupiah(claim_amount)}!",
+                body=f"Komisi kemitraan VIP ({ref_id}) berhasil dipindahkan ke Saldo Utama Anda. Saldo sekarang: {_format_rupiah(new_balance)}.",
+                link='/mutasi',
+            )
+        except Exception:
+            pass
         return True
     except Exception as e:
         logger.error(f"[Bot Async] Error starting VIP commission notif thread: {e}")
@@ -1257,6 +1295,16 @@ def async_send_point_claim_notification(user_name, user_phone, user_id, points_r
             daemon=True
         )
         thread.start()
+        try:
+            from app.services.fcm_service import async_push_reward_event, _format_rupiah
+            async_push_reward_event(
+                user_id=user_id,
+                title=f"🎁 Klaim {int(points_redeemed):,} Poin Berhasil!",
+                body=f"Poin reward Anda berhasil ditukar menjadi saldo +{_format_rupiah(saldo_added)}. Saldo sekarang: {_format_rupiah(new_balance)}.",
+                link='/mutasi',
+            )
+        except Exception:
+            pass
         return True
     except Exception as e:
         logger.error(f"[Bot Async] Error starting point claim notif thread: {e}")

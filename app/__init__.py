@@ -110,6 +110,11 @@ def create_app(test_config=None):
                 if 'admin_name' not in existing_cols:
                     db.session.execute(text('ALTER TABLE support_tickets ADD COLUMN admin_name VARCHAR(100)'))
                 db.session.commit()
+
+            # Auto-create tabel device_push_tokens (FCM Push Notification Android) jika belum ada
+            if 'device_push_tokens' not in inspector.get_table_names():
+                from app.models.push_token import DevicePushToken
+                DevicePushToken.__table__.create(db.engine, checkfirst=True)
         except Exception:
             pass
 

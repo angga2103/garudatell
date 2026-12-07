@@ -156,6 +156,20 @@ def _dispatch_admin_adjustment_worker(app, user_id, old_balance, amount, new_bal
                 ok_user = kirim_wa(user.phone, msg_user)
                 logger.info(f"[WA NOTIF ADJ] Kirim ke User #{user.id} ({user.phone}): {'Sukses' if ok_user else 'Gagal'}")
 
+            # 1b. Kirim Push Notification Android ke User
+            try:
+                from app.services.fcm_service import async_push_balance_adjustment
+                async_push_balance_adjustment(
+                    user_id=user.id,
+                    amount=amount,
+                    new_balance=new_balance,
+                    action=action,
+                    note=note,
+                    ref_id=ref_id,
+                )
+            except Exception as fcm_err:
+                logger.debug(f"[FCM ADJ] Skip user push: {fcm_err}")
+
             # 2. Kirim ke WhatsApp Upline jika ada
             if user.upline and user.upline.phone:
                 msg_upline = _build_adjustment_message_upline(
@@ -394,6 +408,29 @@ def send_upline_topup_success_notifications(upline_id, downline_user, amount, ne
             kirim_wa(downline_user.phone, msg_downline)
             logger.info(f"[UPLINE TOPUP SUCCESS] Notif WA terkirim ke Downline #{downline_user.id} ({downline_user.phone})")
 
+        # 3. Kirim Push Notification Android ke Upline & Downline
+        try:
+            from app.services.fcm_service import async_send_push_to_user, CHANNEL_TRANSACTIONS
+            if upline:
+                async_send_push_to_user(
+                    user_id=upline.id,
+                    title=f"✅ Top-Up Downline Rp {amt_str} Berhasil",
+                    body=f"Transfer DANA diterima & saldo mitra {downline_user.name} telah bertambah +Rp {amt_str} (Saldo mitra: Rp {new_bal_str}).",
+                    data={'type': 'deposit', 'action': 'open_url', 'link': '/mutasi'},
+                    channel_id=CHANNEL_TRANSACTIONS,
+                )
+            if downline_user:
+                upline_name_str = upline.name if upline else "Upline Anda"
+                async_send_push_to_user(
+                    user_id=downline_user.id,
+                    title=f"🎁 Saldo Masuk +Rp {amt_str} dari Upline!",
+                    body=f"{upline_name_str} baru saja mengisi saldo akun Anda sebesar Rp {amt_str}. Saldo sekarang: Rp {new_bal_str}.",
+                    data={'type': 'deposit', 'action': 'open_url', 'link': '/mutasi'},
+                    channel_id=CHANNEL_TRANSACTIONS,
+                )
+        except Exception:
+            pass
+
     except Exception as e:
         logger.error(f"[UPLINE TOPUP NOTIF ERR] {e}")
 
@@ -415,6 +452,13 @@ def _dispatch_low_balance_worker(app, user_id, current_balance):
                 msg_user = _build_low_balance_message_user(store_name, u_name, current_balance)
                 ok_user = kirim_wa(u_phone, msg_user)
                 logger.info(f"[WA LOW BAL ALERT] Kirim ke User #{user_id} ({u_phone}): {'Sukses' if ok_user else 'Gagal'}")
+
+            # 1b. Kirim Push Notification Android Pengingat Saldo Minim ke User
+            try:
+                from app.services.fcm_service import async_push_low_balance_alert
+                async_push_low_balance_alert(user_id=user.id, current_balance=current_balance)
+            except Exception:
+                pass
 
             # 2. Kirim ke Upline jika ada
             if upline_id:
@@ -552,6 +596,13 @@ def scan_and_notify_all_low_balance_users(force_all=False):
                         logger.info(f"[SCAN LOW BAL] WA terkirim ke User #{u.id} ({u.phone})")
                 except Exception as e_u:
                     logger.error(f"[SCAN LOW BAL] Gagal kirim ke user #{u.id} ({u.phone}): {e_u}")
+
+            # 1b. Kirim Push Notification Android Saldo Minim
+            try:
+                from app.services.fcm_service import async_push_low_balance_alert
+                async_push_low_balance_alert(user_id=u.id, current_balance=cur_bal)
+            except Exception:
+                pass
 
             # 2. Kirim WA ke Upline jika ada
             if u.upline and u.upline.phone:

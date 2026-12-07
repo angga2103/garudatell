@@ -55,6 +55,21 @@ jobs:
           fi
           cd android && ./gradlew --version
 
+      - name: Configure Firebase google-services.json (If Secret Provided)
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > android/app/google-services.json
+            echo "✅ Firebase google-services.json configured from GOOGLE_SERVICES_JSON_B64 secret."
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "✅ Firebase google-services.json configured from GOOGLE_SERVICES_JSON secret."
+          else
+            echo "ℹ️ Notice: GOOGLE_SERVICES_JSON secret not configured yet. Building APK safely without Firebase plugin."
+          fi
+
       - name: Get Dependencies
         run: flutter pub get
 
@@ -110,14 +125,13 @@ jobs:
             Aplikasi Android Native Hybrid resmi untuk **GarudaTel iPay (https://ipay.my.id)** dengan integrasi hardware kasir offline-first dan sistem POS mandiri.
 
             ### 🌟 Pembaruan Utama di Versi ${{ steps.vars.outputs.tag }}:
-            - **Unduhan PDF Terintegrasi di Dalam APK (Rekening Koran & SOP)**:
-              - Mendukung pengunduhan **Rekening Koran Bulanan PDF** langsung di WebView APK sambil menjaga sesi login tetap aktif (`credentials: 'include'`), lengkap dengan dialog aksi **Pratinjau & Simpan PDF / Cetak** dan **Bagikan / Buka di Aplikasi PDF**.
-              - Mendukung **Baca & Unduh SOP Paket Data PDF** tanpa layar putih di Android WebView, serta penanganan otomatis unduhan file/blob.
-            - **Perbaikan Navigasi & Pembaruan Resmi**:
-              - Penanganan otomatis tautan `target="_blank"` dan `window.open` di Android WebView.
-              - Pembaruan aplikasi langsung diarahkan melalui domain resmi `https://ipay.my.id/download/apk`.
-            - **Sistem Kasir POS Offline-First, Konsinyasi, & Thermal Printer**:
-              - Database lokal SQLite, import/export Excel (.xlsx), audit nama kasir & riwayat cicilan kasbon, serta dukungan Bluetooth Thermal POS 58mm/80mm & RawBT.
+            - **🔔 Push Notification HP Android Real-Time (FCM Ala Shopee/Tokopedia)**:
+              - Notifikasi muncul otomatis di status bar HP Android untuk pembaruan aplikasi, status transaksi sukses/gagal, deposit masuk, saldo minim, pengumuman promo admin, balasan CS, dan keamanan akun.
+              - Dilengkapi 5 kanal notifikasi Android terpisah, tampilan **BigText** yang bisa diperluas, dan klik langsung menuju halaman tujuan di dalam aplikasi.
+            - **📒 Pilih Kontak HP Native Android**:
+              - Ketuk ikon buku kontak di halaman Pulsa, Paket Data, E-Wallet, dan transaksi lainnya untuk langsung memilih nomor pelanggan dari Kontak HP Android.
+            - **📄 Unduhan PDF Terintegrasi & Kasir POS Offline-First**:
+              - Rekening Koran & SOP Paket Data PDF langsung di dalam APK, serta sistem kasir POS offline-first & thermal printer 58mm/80mm.
 
             ---
             ### 📥 Download File APK:

@@ -4145,6 +4145,90 @@ def api_user_recent_contacts():
         return jsonify({'status': 'error', 'contacts': [], 'message': str(e)})
 
 
+@user_bp.route('/api/fcm/register', methods=['POST'])
+@csrf.exempt
+def api_fcm_register():
+    """
+    Mendaftarkan atau menyinkronkan Firebase Cloud Messaging (FCM) Token perangkat Android/Web
+    agar pengguna menerima Push Notification real-time (update APK, transaksi, deposit, saldo, promo, CS).
+    """
+    from flask import jsonify
+    from datetime import datetime
+    from app.models.push_token import DevicePushToken
+
+    data = request.get_json(silent=True) or request.form or {}
+    token = str(data.get('token') or '').strip()
+    platform = str(data.get('platform') or 'android').strip().lower()[:20]
+    app_version = str(data.get('app_version') or '').strip()[:30] or None
+    device_info = str(data.get('device_info') or request.headers.get('User-Agent', ''))[:150] or None
+
+    if not token or len(token) < 20 or len(token) > 255:
+        return jsonify({'status': 'error', 'message': 'FCM token tidak valid'}), 400
+
+    uid = current_user.id if (current_user and current_user.is_authenticated) else None
+    now = datetime.utcnow()
+
+    try:
+        row = DevicePushToken.query.filter_by(token=token).first()
+        if row:
+            if uid is not None:
+                row.user_id = uid
+            row.platform = platform or row.platform
+            if app_version:
+                row.app_version = app_version
+            if device_info:
+                row.device_info = device_info
+            row.is_active = True
+            row.last_seen_at = now
+            row.updated_at = now
+        else:
+            row = DevicePushToken(
+                user_id=uid,
+                token=token,
+                platform=platform or 'android',
+                app_version=app_version,
+                device_info=device_info,
+                is_active=True,
+                created_at=now,
+                updated_at=now,
+                last_seen_at=now,
+            )
+            db.session.add(row)
+        db.session.commit()
+        return jsonify({
+            'status': 'ok',
+            'registered': True,
+            'bound_user': uid is not None,
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+@user_bp.route('/api/fcm/unregister', methods=['POST'])
+@csrf.exempt
+def api_fcm_unregister():
+    """Melepas tautan user_id dari FCM token saat logout (perangkat tetap bisa terima update aplikasi umum)."""
+    from flask import jsonify
+    from app.models.push_token import DevicePushToken
+
+    data = request.get_json(silent=True) or request.form or {}
+    token = str(data.get('token') or '').strip()
+    if not token:
+        return jsonify({'status': 'ok'})
+
+    try:
+        row = DevicePushToken.query.filter_by(token=token).first()
+        if row:
+            row.user_id = None
+            db.session.commit()
+        return jsonify({'status': 'ok'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+
 
 
 

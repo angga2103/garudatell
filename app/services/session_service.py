@@ -187,3 +187,14 @@ def send_switch_success_notification(user, new_device, new_ip):
         kirim_wa(user.phone, pesan)
     except Exception:
         pass
+
+    try:
+        from app.services.fcm_service import async_push_security_alert
+        async_push_security_alert(
+            user_id=user.id,
+            title="🔐 Login di Perangkat Baru Terdeteksi",
+            body=f"Akun Anda baru saja dipindahkan ke {new_device} (IP: {new_ip}) pada {wib_now}. Jika bukan Anda, segera hubungi CS.",
+            link='/profil',
+        )
+    except Exception:
+        pass

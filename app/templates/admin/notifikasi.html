@@ -157,10 +157,85 @@
     </div>
     <div>
         <div style="font-weight: 800; font-size: 13px; color: #0F172A; margin-bottom: 2px;">
-            Pemberitahuan Lonceng Aplikasi Real-Time
+            Pusat Notifikasi In-App &amp; Push Notification HP Android (FCM Real-Time)
         </div>
         <div style="font-size: 11px; color: #475569; line-height: 1.4;">
-            Notifikasi yang Anda siarkan di sini akan langsung tampil pada ikon lonceng dashboard member. Pengguna dapat melihat riwayat pengumuman, promo, dan arahan tautan instan.
+            Setiap pengumuman yang dikirim di sini akan tampil di lonceng aplikasi sekaligus muncul otomatis di status bar HP Android pengguna (seperti Shopee / Tokopedia), lengkap dengan klik langsung ke halaman tujuan.
+        </div>
+    </div>
+</div>
+
+<!-- STATUS & KONFIGURASI PUSH NOTIFICATION ANDROID (FCM) -->
+<div class="modern-card" style="border-left: 4px solid {{ '#10B981' if fcm_status and fcm_status.configured else '#F59E0B' }};">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:0;">
+            <i class="fab fa-android" style="color: {{ '#10B981' if fcm_status and fcm_status.configured else '#F59E0B' }}; font-size:18px;"></i>
+            <span>Push Notification HP Android (Firebase Cloud Messaging)</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            {% if fcm_status and fcm_status.configured %}
+            <span style="background:#DCFCE7; color:#15803D; font-size:11px; font-weight:800; padding:4px 10px; border-radius:20px;">
+                <i class="fas fa-check-circle"></i> AKTIF ({{ fcm_status.project_id }})
+            </span>
+            {% else %}
+            <span style="background:#FEF3C7; color:#B45309; font-size:11px; font-weight:800; padding:4px 10px; border-radius:20px;">
+                <i class="fas fa-exclamation-circle"></i> BELUM DIKONFIGURASI
+            </span>
+            {% endif %}
+            <span style="background:#F1F5F9; color:#334155; font-size:11px; font-weight:800; padding:4px 10px; border-radius:20px;" title="Jumlah perangkat HP Android yang sudah terdaftar menerima Push Notification">
+                <i class="fas fa-mobile-alt"></i> {{ fcm_status.total_devices if fcm_status else 0 }} HP Terdaftar ({{ fcm_status.logged_in_devices if fcm_status else 0 }} Login)
+            </span>
+        </div>
+    </div>
+
+    <div class="form-grid-2" style="align-items:start;">
+        <!-- Upload / Simpan Service Account JSON -->
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:14px;">
+            <div style="font-size:12px; font-weight:800; color:#1E293B; margin-bottom:6px;">
+                <i class="fas fa-key" style="color:#3A827F;"></i> Kunci Firebase Service Account (JSON)
+            </div>
+            <p style="font-size:11px; color:#64748B; margin:0 0 10px 0; line-height:1.45;">
+                Unduh kunci JSON dari <b>Firebase Console &rarr; Project Settings &rarr; Service accounts &rarr; Generate new private key</b>, lalu unggah di sini untuk mengaktifkan push otomatis (Update APK, Transaksi, Deposit, Promo, Balasan CS, &amp; Keamanan).
+            </p>
+            <form action="{{ url_for('admin.fcm_config') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="action" value="save"/>
+                <input type="file" name="service_account_file" accept=".json,application/json" class="form-ctrl" style="background:white; padding:7px 10px; margin-bottom:8px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="submit" class="adm-btn adm-btn-primary" style="padding:8px 14px; font-size:11px;">
+                        <i class="fas fa-upload"></i> Simpan Kunci Firebase
+                    </button>
+                    {% if fcm_status and fcm_status.configured %}
+                    <button type="submit" name="action" value="clear" onclick="return confirm('Hapus konfigurasi Kunci Firebase dari database?');" class="btn-action-delete" style="padding:8px 12px;">
+                        <i class="fas fa-trash-alt"></i> Reset
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+
+        <!-- Tes Kirim Push Notification -->
+        <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:14px;">
+            <div style="font-size:12px; font-weight:800; color:#1E293B; margin-bottom:6px;">
+                <i class="fas fa-vial" style="color:#0284C7;"></i> Uji Coba Push ke HP Android
+            </div>
+            <p style="font-size:11px; color:#64748B; margin:0 0 10px 0; line-height:1.45;">
+                Pastikan notifikasi langsung muncul di status bar HP Android Anda.
+            </p>
+            <form action="{{ url_for('admin.fcm_test_push') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <select name="test_target" class="form-ctrl" style="height:36px; font-weight:700;">
+                        <option value="all">🌐 Semua HP Android (Topic ipay_all)</option>
+                        {% for u in users %}
+                        <option value="{{ u.id }}">👤 {{ u.name }} ({{ u.phone }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="adm-btn adm-btn-primary" style="padding:8px 14px; font-size:11px; background:#0284C7;" {% if not (fcm_status and fcm_status.configured) %}disabled title="Simpan Kunci Firebase terlebih dahulu"{% endif %}>
+                    <i class="fas fa-paper-plane"></i> Kirim Tes Push Sekarang
+                </button>
+            </form>
         </div>
     </div>
 </div>
@@ -185,8 +260,9 @@
                 <label>Kategori / Tipe Notifikasi</label>
                 <select name="type" class="form-ctrl" style="font-weight: 700; height: 40px;">
                     <option value="info">📢 Informasi Umum (Info)</option>
-                    <option value="promo">🎉 Promo & Diskon (Promo)</option>
-                    <option value="warning">⚠️ Peringatan Sistem (Warning)</option>
+                    <option value="promo">🎉 Promo &amp; Diskon (Promo)</option>
+                    <option value="update">🚀 Pembaruan Aplikasi / Fitur (Update)</option>
+                    <option value="warning">⚠️ Peringatan / Gangguan Produk (Warning)</option>
                     <option value="system">🛠️ Pemeliharaan Server (System)</option>
                 </select>
             </div>
@@ -214,7 +290,20 @@
 
         <div class="form-group">
             <label>Isi Pesan Notifikasi <span style="color:#EF4444;">*</span></label>
-            <textarea name="message" class="form-ctrl" rows="4" placeholder="Tuliskan isi pesan pengumuman untuk pelanggan Anda..." style="resize: vertical; line-height: 1.5;" required></textarea>
+            <textarea name="message" class="form-ctrl" rows="4" placeholder="Tuliskan isi pesan pengumuman yang informatif (bisa multi-baris, otomatis bisa diperluas di notifikasi HP Android)..." style="resize: vertical; line-height: 1.5;" required></textarea>
+        </div>
+
+        <div class="form-grid-2" style="align-items:center;">
+            <div class="form-group" style="margin-bottom:0;">
+                <label>URL Gambar Banner Push (Opsional)</label>
+                <input type="url" name="image_url" class="form-ctrl" placeholder="https://ipay.my.id/static/img/promo.jpg (tampil besar di notifikasi HP)">
+            </div>
+            <div class="form-group" style="margin-bottom:0; padding-top:14px;">
+                <label style="display:flex; align-items:center; gap:8px; text-transform:none; font-size:12px; color:#0F172A; cursor:pointer;">
+                    <input type="checkbox" name="send_push" value="1" checked style="width:16px; height:16px; accent-color:#008779;">
+                    <span><b>Kirim otomatis ke Status Bar HP Android (Push FCM)</b></span>
+                </label>
+            </div>
         </div>
 
         <div style="margin-top: 18px;">

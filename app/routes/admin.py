@@ -3946,14 +3946,18 @@ def point_settings():
 # ==========================================
 @admin_bp.route('/notifikasi', methods=['GET', 'POST'])
 def notifications():
-    """Halaman Pengelolaan & Pengiriman Notifikasi Broadcast Admin"""
+    """Halaman Pengelolaan & Pengiriman Notifikasi Broadcast Admin + Push Notification Android (FCM)"""
     from app.models.notification import Notification
+    from app.services.fcm_service import get_fcm_status, async_push_inapp_notification
+
     if request.method == 'POST':
         title = request.form.get('title', '').strip()
         message = request.form.get('message', '').strip()
         n_type = request.form.get('type', 'info').strip()
         link = request.form.get('link', '').strip() or None
+        image_url = request.form.get('image_url', '').strip() or None
         target = request.form.get('target', 'all').strip()
+        send_push = request.form.get('send_push', '1') == '1'
 
         target_user_id = None
         if target != 'all' and target.isdigit():
@@ -3972,15 +3976,103 @@ def notifications():
             )
             db.session.add(notif)
             db.session.commit()
+
+            push_note = ""
+            if send_push:
+                fcm_st = get_fcm_status()
+                if fcm_st.get('configured'):
+                    async_push_inapp_notification(notif, image_url=image_url)
+                    push_note = " & sedang dikirim ke status bar HP Android (FCM)!"
+                else:
+                    push_note = " (Push Android dilewati: Kunci Firebase belum dikonfigurasi)."
+
             target_label = "seluruh pengguna" if target_user_id is None else f"user ID #{target_user_id}"
-            flash(f'✅ Notifikasi berhasil dikirimkan ke {target_label}!', 'success')
+            flash(f'✅ Notifikasi berhasil dikirimkan ke {target_label}{push_note}', 'success')
         return redirect(url_for('admin.notifications'))
 
     all_notifs = Notification.query.order_by(Notification.created_at.desc()).limit(100).all()
     all_users = User.query.order_by(User.name.asc()).all()
+    fcm_status = get_fcm_status()
     return render_template('admin/notifikasi.html',
                            notifications=all_notifs,
-                           users=all_users)
+                           users=all_users,
+                           fcm_status=fcm_status)
+
+
+@admin_bp.route('/notifikasi/fcm-config', methods=['POST'])
+def fcm_config():
+    """Menyimpan atau mereset Firebase Service Account JSON untuk Push Notification Android (FCM HTTP v1)."""
+    from app.services.fcm_service import save_firebase_service_account_json, clear_firebase_service_account
+
+    action = request.form.get('action', 'save').strip()
+    if action == 'clear':
+        clear_firebase_service_account()
+        flash('🗑️ Konfigurasi Kunci Firebase (FCM) berhasil dihapus dari database.', 'info')
+        return redirect(url_for('admin.notifications'))
+
+    raw_json = ''
+    uploaded = request.files.get('service_account_file')
+    if uploaded and uploaded.filename:
+        try:
+            raw_json = uploaded.read().decode('utf-8')
+        except Exception:
+            flash('❌ Gagal membaca file JSON yang diunggah. Pastikan file berformat UTF-8 JSON.', 'danger')
+            return redirect(url_for('admin.notifications'))
+    else:
+        raw_json = (request.form.get('service_account_json') or '').strip()
+
+    if not raw_json:
+        flash('⚠️ Pilih file `firebase-service-account.json` atau tempel isi JSON-nya terlebih dahulu.', 'warning')
+        return redirect(url_for('admin.notifications'))
+
+    ok, msg, _ = save_firebase_service_account_json(raw_json)
+    flash(f'✅ {msg}' if ok else f'❌ {msg}', 'success' if ok else 'danger')
+    return redirect(url_for('admin.notifications'))
+
+
+@admin_bp.route('/notifikasi/fcm-test', methods=['POST'])
+def fcm_test_push():
+    """Mengirim Push Notification uji coba langsung ke HP Android (topic ipay_all atau user tertentu)."""
+    from app.services.fcm_service import (
+        send_push_to_topic,
+        send_push_to_user,
+        TOPIC_ALL_USERS,
+        CHANNEL_GENERAL,
+    )
+
+    target = request.form.get('test_target', 'all').strip()
+    title = request.form.get('test_title', '').strip() or '🔔 Tes Push Notification IPAY'
+    body = request.form.get('test_body', '').strip() or (
+        'Halo! Push Notification Android IPAY aktif dan terhubung sempurna. '
+        'Info update aplikasi, transaksi, saldo, promo, dan pengumuman akan langsung tampil di HP Anda.'
+    )
+
+    if target != 'all' and target.isdigit():
+        sent, info = send_push_to_user(
+            int(target),
+            title=title,
+            body=body,
+            data={'type': 'info', 'action': 'open_url', 'link': '/'},
+            channel_id=CHANNEL_GENERAL,
+        )
+        if sent > 0:
+            flash(f'✅ Tes Push Notification terkirim ke User #{target}! ({info})', 'success')
+        else:
+            flash(f'⚠️ Tes Push Notification gagal/tidak terkirim ke User #{target}: {info}', 'warning')
+    else:
+        ok, info = send_push_to_topic(
+            TOPIC_ALL_USERS,
+            title=title,
+            body=body,
+            data={'type': 'info', 'action': 'open_url', 'link': '/'},
+            channel_id=CHANNEL_GENERAL,
+        )
+        if ok:
+            flash(f'✅ Tes Push Notification berhasil disiarkan ke seluruh HP Android (topic `{TOPIC_ALL_USERS}`)!', 'success')
+        else:
+            flash(f'❌ Gagal mengirim Tes Push Notification: {info}', 'danger')
+
+    return redirect(url_for('admin.notifications'))
 
 
 @admin_bp.route('/notifikasi/delete/<int:id>', methods=['POST'])

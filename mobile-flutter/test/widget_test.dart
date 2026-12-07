@@ -21,6 +21,7 @@ import 'package:mobile_flutter/services/pos_whatsapp_service.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_flutter/services/pos_keyboard_handler.dart';
 import 'package:mobile_flutter/services/printer_service.dart';
+import 'package:mobile_flutter/services/fcm_service.dart';
 import 'package:mobile_flutter/services/storage_service.dart';
 
 void main() {
@@ -1222,8 +1223,34 @@ void main() {
       expect(shift.totalSales, equals(600000.0)); // Omset total penjualan tidak terpotong
     });
 
-    test('AppConfig appVersion is updated to 2.3.3 matching pubspec.yaml', () {
-      expect(AppConfig.appVersion, equals('2.3.3'));
+    test('AppConfig appVersion is updated to 2.3.4 matching pubspec.yaml', () {
+      expect(AppConfig.appVersion, equals('2.3.4'));
+    });
+
+    test('NotificationTapAction parses app_update and deep-link payloads accurately', () {
+      final updateTap = NotificationTapAction.fromMap({
+        'link': '/download/apk',
+        'title': 'Pembaruan Aplikasi IPAY v2.3.4',
+        'big_text': 'Fitur push notification kini aktif.',
+        'type': 'update',
+      });
+      expect(updateTap.action, equals('app_update'));
+      expect(updateTap.link, equals('/download/apk'));
+      expect(updateTap.body, equals('Fitur push notification kini aktif.'));
+
+      final trxTap = NotificationTapAction.fromMap({
+        'action': 'open_url',
+        'link': '/riwayat',
+        'title': 'Transaksi Sukses',
+        'body': 'Telkomsel 50K berhasil',
+        'type': 'transaction',
+      });
+      expect(trxTap.action, equals('open_url'));
+      expect(trxTap.link, equals('/riwayat'));
+
+      expect(IpayNotificationChannels.resolve('ipay_transactions').id, equals('ipay_transactions'));
+      expect(IpayNotificationChannels.resolve('ipay_updates').id, equals('ipay_updates'));
+      expect(IpayNotificationChannels.resolve('unknown_channel').id, equals('ipay_general'));
     });
   });
 

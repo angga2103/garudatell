@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -30,11 +31,63 @@ class _WebViewScreenState extends State<WebViewScreen> {
   bool _hasError = false;
   String _errorMessage = '';
   bool _hasCheckedInitialUpdate = false;
+  StreamSubscription<NotificationTapAction>? _notifTapSub;
 
   @override
   void initState() {
     super.initState();
     _initWebView();
+    _initNotificationTapListener();
+  }
+
+  void _initNotificationTapListener() {
+    _notifTapSub = FcmService.instance.onNotificationTap.listen((action) {
+      if (!mounted) return;
+      _handleNotificationTapAction(action);
+    });
+  }
+
+  Future<void> _handleNotificationTapAction(NotificationTapAction tap) async {
+    if (!mounted) return;
+    debugPrint('[WebView] Handling notification tap: action=${tap.action}, link=${tap.link}');
+
+    if (tap.action == 'app_update' || tap.link.toLowerCase().contains('/download/apk')) {
+      final found = await AppUpdateService().checkForUpdate(context, silent: false);
+      if (!found && mounted) {
+        final dlUri = Uri.parse('${AppConfig.baseUrl}/download/apk');
+        if (await canLaunchUrl(dlUri)) {
+          await launchUrl(dlUri, mode: LaunchMode.externalApplication);
+        }
+      }
+      return;
+    }
+
+    final link = tap.link.trim();
+    if (link.isEmpty || link == '/') {
+      await _controller.loadRequest(Uri.parse(AppConfig.webUrl));
+      return;
+    }
+
+    if (link.startsWith('http://') || link.startsWith('https://')) {
+      if (link.contains('ipay.my.id')) {
+        await _controller.loadRequest(Uri.parse(link));
+      } else {
+        final extUri = Uri.parse(link);
+        if (await canLaunchUrl(extUri)) {
+          await launchUrl(extUri, mode: LaunchMode.externalApplication);
+        }
+      }
+      return;
+    }
+
+    final targetPath = link.startsWith('/') ? link : '/$link';
+    await _controller.loadRequest(Uri.parse('${AppConfig.baseUrl}$targetPath'));
+  }
+
+  @override
+  void dispose() {
+    _notifTapSub?.cancel();
+    super.dispose();
   }
 
   void _initWebView() {
@@ -292,6 +345,16 @@ class _WebViewScreenState extends State<WebViewScreen> {
 
             // Injeksi FCM Token ke sesi Web
             await FcmService.instance.injectTokenToWeb(controller);
+
+            // Tangani notifikasi yang diklik saat aplikasi sebelumnya dalam kondisi mati
+            final pendingTap = FcmService.instance.consumePendingTapAction();
+            if (pendingTap != null && mounted) {
+              Future.delayed(const Duration(milliseconds: 350), () {
+                if (mounted) {
+                  _handleNotificationTapAction(pendingTap);
+                }
+              });
+            }
 
             // Periksa pembaruan aplikasi hanya SEKALI saat awal buka aplikasi
             if (!_hasCheckedInitialUpdate && mounted) {

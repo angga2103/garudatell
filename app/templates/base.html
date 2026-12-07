@@ -2336,5 +2336,46 @@
         };
     })();
     </script>
+
+    <!-- FCM Push Notification Token Sync Bridge (APK Android <-> Backend iPay) -->
+    <script>
+    (function() {
+        var currentUid = "{{ current_user.id if current_user and current_user.is_authenticated else 'guest' }}";
+        function syncFcmTokenToServer(token) {
+            if (!token || typeof token !== 'string' || token.length < 20) return;
+            var cacheKey = 'ipay_fcm_synced_' + currentUid + '_' + token.slice(-16);
+            try {
+                var lastTs = parseInt(sessionStorage.getItem(cacheKey) || '0', 10);
+                if (lastTs && (Date.now() - lastTs) < 300000) return;
+            } catch (e) {}
+
+            fetch('/api/fcm/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    token: token,
+                    platform: 'android',
+                    app_version: window.appVersion || ''
+                })
+            }).then(function(r) {
+                if (r.ok) {
+                    try { sessionStorage.setItem(cacheKey, String(Date.now())); } catch (e) {}
+                }
+            }).catch(function() {});
+        }
+
+        window.onReceiveFcmToken = function(token) {
+            syncFcmTokenToServer(token);
+        };
+        window.addEventListener('fcm_token_ready', function(ev) {
+            var tk = (ev && ev.detail && ev.detail.token) || window.GARUDATEL_FCM_TOKEN;
+            syncFcmTokenToServer(tk);
+        });
+        if (window.GARUDATEL_FCM_TOKEN) {
+            syncFcmTokenToServer(window.GARUDATEL_FCM_TOKEN);
+        }
+    })();
+    </script>
 </body>
 </html>
