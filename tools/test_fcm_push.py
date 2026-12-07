@@ -229,15 +229,31 @@ class TestFcmPushSystem(unittest.TestCase):
             self.assertFalse(dead_row.is_active)
             self.assertTrue(good_row.is_active)
 
-            # Topic push works too
+            # Topic push with image banner works cleanly
             ok_topic, _ = fcm_service.send_push_to_topic(
                 fcm_service.TOPIC_ALL_USERS,
-                title='Update Aplikasi v2.3.4',
-                body='Fitur Push Notification Android kini aktif!',
-                data={'action': 'app_update', 'link': '/download/apk'},
-                channel_id=fcm_service.CHANNEL_UPDATES,
+                title='Promo Spesial Bergambar!',
+                body='Tarik notifikasi untuk melihat banner promo.',
+                data={'action': 'open_url', 'link': '/kategori/emoney'},
+                channel_id=fcm_service.CHANNEL_PROMO,
+                image_url='https://ipay.my.id/static/img/notif-promo-sample.jpg',
             )
             self.assertTrue(ok_topic)
+
+    def test_05_build_fcm_image_payload_structure(self):
+        img_url = 'https://ipay.my.id/static/img/notif-promo-sample.jpg'
+        payload = fcm_service._build_fcm_message(
+            title='Promo Banner',
+            body='Top Up Hemat Hari Ini!',
+            target_topic=fcm_service.TOPIC_ALL_USERS,
+            data={'link': '/kategori/emoney'},
+            channel_id=fcm_service.CHANNEL_PROMO,
+            image_url=img_url,
+        )
+        msg = payload['message']
+        self.assertEqual(msg['notification']['image'], img_url)
+        self.assertEqual(msg['android']['notification']['image'], img_url)
+        self.assertEqual(msg['data']['image_url'], img_url)
 
 
 if __name__ == '__main__':

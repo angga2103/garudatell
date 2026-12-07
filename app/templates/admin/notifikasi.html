@@ -232,9 +232,14 @@
                         {% endfor %}
                     </select>
                 </div>
-                <button type="submit" class="adm-btn adm-btn-primary" style="padding:8px 14px; font-size:11px; background:#0284C7;" {% if not (fcm_status and fcm_status.configured) %}disabled title="Simpan Kunci Firebase terlebih dahulu"{% endif %}>
-                    <i class="fas fa-paper-plane"></i> Kirim Tes Push Sekarang
-                </button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="submit" name="with_sample_image" value="0" class="adm-btn adm-btn-primary" style="padding:8px 14px; font-size:11px; background:#0284C7;" {% if not (fcm_status and fcm_status.configured) %}disabled title="Simpan Kunci Firebase terlebih dahulu"{% endif %}>
+                        <i class="fas fa-paper-plane"></i> Tes Push Teks
+                    </button>
+                    <button type="submit" name="with_sample_image" value="1" class="adm-btn adm-btn-primary" style="padding:8px 14px; font-size:11px; background:#008779;" {% if not (fcm_status and fcm_status.configured) %}disabled title="Simpan Kunci Firebase terlebih dahulu"{% endif %}>
+                        <i class="fas fa-image"></i> Tes Push Bergambar
+                    </button>
+                </div>
             </form>
         </div>
     </div>
@@ -247,7 +252,7 @@
         <span>Buat & Siarkan Pengumuman Baru</span>
     </div>
 
-    <form action="{{ url_for('admin.notifications') }}" method="POST">
+    <form action="{{ url_for('admin.notifications') }}" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
         <div class="form-grid-2">
@@ -293,17 +298,39 @@
             <textarea name="message" class="form-ctrl" rows="4" placeholder="Tuliskan isi pesan pengumuman yang informatif (bisa multi-baris, otomatis bisa diperluas di notifikasi HP Android)..." style="resize: vertical; line-height: 1.5;" required></textarea>
         </div>
 
-        <div class="form-grid-2" style="align-items:center;">
-            <div class="form-group" style="margin-bottom:0;">
-                <label>URL Gambar Banner Push (Opsional)</label>
-                <input type="url" name="image_url" class="form-ctrl" placeholder="https://ipay.my.id/static/img/promo.jpg (tampil besar di notifikasi HP)">
+        <div style="background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:12px; padding:14px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div style="font-size:12px; font-weight:800; color:#1E293B;">
+                    <i class="fas fa-image" style="color:#008779;"></i> Gambar Banner Notifikasi (Opsional — Tampil Besar ala Shopee/Tokopedia)
+                </div>
+                <button type="button" onclick="useSampleNotifBanner()" style="background:#E6F7F5; color:#006B5F; border:1px solid #99E2D8; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:800; cursor:pointer;">
+                    <i class="fas fa-magic"></i> Pakai Banner Contoh IPAY
+                </button>
             </div>
-            <div class="form-group" style="margin-bottom:0; padding-top:14px;">
-                <label style="display:flex; align-items:center; gap:8px; text-transform:none; font-size:12px; color:#0F172A; cursor:pointer;">
-                    <input type="checkbox" name="send_push" value="1" checked style="width:16px; height:16px; accent-color:#008779;">
-                    <span><b>Kirim otomatis ke Status Bar HP Android (Push FCM)</b></span>
-                </label>
+            <div class="form-grid-2" style="align-items:start;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Unggah Gambar dari HP / Komputer (JPG, PNG, WebP)</label>
+                    <input type="file" id="notifImageFile" name="image_file" accept=".jpg,.jpeg,.png,.webp,image/*" class="form-ctrl" style="background:white; padding:7px 10px;" onchange="previewNotifFile(this)">
+                    <span style="font-size:10px; color:#64748B; margin-top:4px; display:block;">Otomatis dikompresi ideal (rasio 2:1 / 1024×512) agar tampil cepat &amp; tajam di HP Android.</span>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Atau Tempel URL Gambar HTTPS (Opsional)</label>
+                    <input type="url" id="notifImageUrl" name="image_url" class="form-ctrl" placeholder="https://ipay.my.id/static/img/notif-promo-sample.jpg" oninput="previewNotifUrl(this.value)">
+                </div>
             </div>
+            <div id="notifImgPreviewWrap" style="display:none; margin-top:12px; align-items:center; gap:12px;">
+                <img id="notifImgPreview" src="" alt="Preview Banner" style="max-height:110px; max-width:240px; border-radius:10px; border:1px solid #CBD5E1; object-fit:cover;">
+                <button type="button" onclick="clearNotifBanner()" class="btn-action-delete" style="padding:6px 10px;">
+                    <i class="fas fa-times"></i> Hapus Gambar
+                </button>
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label style="display:flex; align-items:center; gap:8px; text-transform:none; font-size:12px; color:#0F172A; cursor:pointer;">
+                <input type="checkbox" name="send_push" value="1" checked style="width:16px; height:16px; accent-color:#008779;">
+                <span><b>Kirim otomatis ke Status Bar HP Android (Push FCM)</b></span>
+            </label>
         </div>
 
         <div style="margin-top: 18px;">
@@ -362,6 +389,13 @@
                     </td>
                     <td>
                         <div style="font-weight: 800; color: #1E293B; font-size: 13px; margin-bottom: 4px;">{{ n.title }}</div>
+                        {% if n.image_url %}
+                        <div style="margin-bottom: 6px;">
+                            <a href="{{ n.image_url }}" target="_blank" title="Buka gambar penuh">
+                                <img src="{{ n.image_url }}" alt="Banner Notifikasi" style="max-height:76px; max-width:180px; border-radius:8px; border:1px solid #CBD5E1; object-fit:cover; display:block;">
+                            </a>
+                        </div>
+                        {% endif %}
                         <div style="color: #475569; font-size: 11px; white-space: pre-wrap; line-height: 1.4; background: #F8FAFC; padding: 8px 12px; border-radius: 6px; border: 1px solid #E2E8F0;">{{ n.message }}</div>
                         {% if n.link %}
                         <div style="margin-top: 6px;">
@@ -404,5 +438,55 @@
         </table>
     </div>
 </div>
+
+<script>
+const SAMPLE_NOTIF_BANNER = "{{ sample_banner_url or 'https://ipay.my.id/static/img/notif-promo-sample.jpg' }}";
+
+function showNotifPreview(src) {
+    const wrap = document.getElementById('notifImgPreviewWrap');
+    const img = document.getElementById('notifImgPreview');
+    if (src && wrap && img) {
+        img.src = src;
+        wrap.style.display = 'flex';
+    }
+}
+
+function previewNotifFile(input) {
+    if (input.files && input.files[0]) {
+        const urlInput = document.getElementById('notifImageUrl');
+        if (urlInput) urlInput.value = '';
+        const reader = new FileReader();
+        reader.onload = function(e) { showNotifPreview(e.target.result); };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function previewNotifUrl(val) {
+    const trimmed = (val || '').trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+        showNotifPreview(trimmed);
+    } else if (!trimmed) {
+        const wrap = document.getElementById('notifImgPreviewWrap');
+        if (wrap) wrap.style.display = 'none';
+    }
+}
+
+function useSampleNotifBanner() {
+    const fileInput = document.getElementById('notifImageFile');
+    const urlInput = document.getElementById('notifImageUrl');
+    if (fileInput) fileInput.value = '';
+    if (urlInput) urlInput.value = SAMPLE_NOTIF_BANNER;
+    showNotifPreview(SAMPLE_NOTIF_BANNER);
+}
+
+function clearNotifBanner() {
+    const fileInput = document.getElementById('notifImageFile');
+    const urlInput = document.getElementById('notifImageUrl');
+    const wrap = document.getElementById('notifImgPreviewWrap');
+    if (fileInput) fileInput.value = '';
+    if (urlInput) urlInput.value = '';
+    if (wrap) wrap.style.display = 'none';
+}
+</script>
 
 {% endblock %}

@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../config/app_config.dart';
@@ -386,7 +387,37 @@ class FcmService {
     }
   }
 
-  /// Menampilkan banner heads-up Android informatif yang bisa diperluas (BigTextStyle)
+  /// Mengunduh gambar banner notifikasi ke folder cache sementara (timeout 6 detik)
+  Future<String?> _downloadNotificationImage(String imageUrl) async {
+    final cleanUrl = imageUrl.trim();
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+      return null;
+    }
+    final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 6);
+    try {
+      final request = await client.getUrl(Uri.parse(cleanUrl));
+      request.headers.set('User-Agent', 'IPAY_NATIVE_APP/${AppConfig.appVersion}');
+      final response = await request.close().timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) return null;
+
+      final bytes = await consolidateHttpClientResponseBytes(response);
+      if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) return null;
+
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/fcm_banner_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final file = File(path);
+      await file.writeAsBytes(bytes, flush: true);
+      return path;
+    } catch (e) {
+      debugPrint('[FCM] Failed to download notification image: $e');
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Menampilkan banner heads-up Android informatif (BigPicture jika bergambar, atau BigText)
   Future<void> showRichLocalNotification(RemoteMessage message) async {
     if (!_localNotifReady) {
       await _initLocalNotificationsChannelsOnly();
@@ -397,15 +428,37 @@ class FcmService {
     final title = (data['title'] ?? message.notification?.title ?? 'IPAY').toString().trim();
     final shortBody = (data['body'] ?? message.notification?.body ?? '').toString().trim();
     final bigText = (data['big_text'] ?? shortBody).toString().trim();
+    final rawImageUrl = (data['image_url'] ??
+            message.notification?.android?.imageUrl ??
+            message.notification?.apple?.imageUrl ??
+            '')
+        .toString()
+        .trim();
     final channel = IpayNotificationChannels.resolve(
       (data['channel_id'] ?? message.notification?.android?.channelId)?.toString(),
     );
 
-    final bigTextStyle = BigTextStyleInformation(
-      bigText.isNotEmpty ? bigText : shortBody,
-      contentTitle: title,
-      summaryText: 'IPAY • ${channel.name}',
-    );
+    StyleInformation styleInfo;
+    AndroidBitmap<Object>? largeIcon;
+
+    final localImgPath = rawImageUrl.isNotEmpty ? await _downloadNotificationImage(rawImageUrl) : null;
+    if (localImgPath != null) {
+      final imgBitmap = FilePathAndroidBitmap(localImgPath);
+      largeIcon = imgBitmap;
+      styleInfo = BigPictureStyleInformation(
+        imgBitmap,
+        largeIcon: imgBitmap,
+        contentTitle: title,
+        summaryText: bigText.isNotEmpty ? bigText : shortBody,
+        hideExpandedLargeIcon: true,
+      );
+    } else {
+      styleInfo = BigTextStyleInformation(
+        bigText.isNotEmpty ? bigText : shortBody,
+        contentTitle: title,
+        summaryText: 'IPAY • ${channel.name}',
+      );
+    }
 
     final androidDetails = AndroidNotificationDetails(
       channel.id,
@@ -417,7 +470,8 @@ class FcmService {
       enableVibration: true,
       color: AppConfig.primaryTeal,
       icon: '@mipmap/launcher_icon',
-      styleInformation: bigTextStyle,
+      largeIcon: largeIcon,
+      styleInformation: styleInfo,
       ticker: title,
     );
 

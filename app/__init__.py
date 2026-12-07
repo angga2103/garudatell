@@ -115,6 +115,13 @@ def create_app(test_config=None):
             if 'device_push_tokens' not in inspector.get_table_names():
                 from app.models.push_token import DevicePushToken
                 DevicePushToken.__table__.create(db.engine, checkfirst=True)
+
+            # Auto-migration kolom image_url pada notifications (Notifikasi Bergambar)
+            if 'notifications' in inspector.get_table_names():
+                notif_cols = [c['name'] for c in inspector.get_columns('notifications')]
+                if 'image_url' not in notif_cols:
+                    db.session.execute(text('ALTER TABLE notifications ADD COLUMN image_url VARCHAR(350)'))
+                    db.session.commit()
         except Exception:
             pass
 

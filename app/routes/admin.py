@@ -3944,6 +3944,66 @@ def point_settings():
 # ==========================================
 # RUTE MANAJEMEN NOTIFIKASI ADMIN
 # ==========================================
+def _resolve_public_static_url(rel_or_abs_url):
+    """Memastikan URL gambar notifikasi berupa HTTPS absolut agar bisa diunduh oleh Android FCM."""
+    val = (rel_or_abs_url or '').strip()
+    if not val:
+        return None
+    if val.startswith(('http://', 'https://')):
+        return val
+    if val.startswith('/'):
+        base = (os.getenv('PUBLIC_BASE_URL') or request.url_root or 'https://ipay.my.id/').strip().rstrip('/')
+        # Cloudflare Tunnel kadang meneruskan HTTP internal -> paksa HTTPS untuk domain produksi non-localhost
+        if base.startswith('http://') and 'localhost' not in base and '127.0.0.1' not in base:
+            base = 'https://' + base[len('http://'):]
+        return f"{base}{val}"
+    return None
+
+
+def _save_notification_image(file_storage):
+    """
+    Menyimpan & mengompresi gambar banner notifikasi (JPG/PNG/WebP -> JPEG max 1024px)
+    ke app/static/uploads/notif/ agar ringan & cepat tampil di Push Notification Android.
+    Returns: (public_url: str|None, error_msg: str|None)
+    """
+    if not file_storage or not getattr(file_storage, 'filename', ''):
+        return None, None
+
+    import secrets
+    import time as _t
+    ext = os.path.splitext(file_storage.filename)[1].lower()
+    if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
+        return None, 'Format gambar tidak didukung. Gunakan file JPG, PNG, atau WebP.'
+
+    upload_dir = os.path.join(current_app.root_path, 'static', 'uploads', 'notif')
+    os.makedirs(upload_dir, exist_ok=True)
+    fname = f"notif_{int(_t.time())}_{secrets.token_hex(4)}.jpg"
+    dest_path = os.path.join(upload_dir, fname)
+
+    try:
+        from PIL import Image
+        img = Image.open(file_storage.stream)
+        if img.mode in ('RGBA', 'LA', 'P'):
+            bg = Image.new('RGB', img.size, (255, 255, 255))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            bg.paste(img, mask=img.split()[-1] if img.mode in ('RGBA', 'LA') else None)
+            img = bg
+        else:
+            img = img.convert('RGB')
+
+        # Batasi lebar maksimal 1024px (rasio ideal Android BigPicture 2:1) agar ukuran < 250KB
+        max_w, max_h = 1024, 600
+        if img.width > max_w or img.height > max_h:
+            img.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+
+        img.save(dest_path, 'JPEG', quality=85, optimize=True)
+        rel_url = f"/static/uploads/notif/{fname}"
+        return _resolve_public_static_url(rel_url), None
+    except Exception as e:
+        return None, f'Gagal memproses gambar banner: {e}'
+
+
 @admin_bp.route('/notifikasi', methods=['GET', 'POST'])
 def notifications():
     """Halaman Pengelolaan & Pengiriman Notifikasi Broadcast Admin + Push Notification Android (FCM)"""
@@ -3955,13 +4015,23 @@ def notifications():
         message = request.form.get('message', '').strip()
         n_type = request.form.get('type', 'info').strip()
         link = request.form.get('link', '').strip() or None
-        image_url = request.form.get('image_url', '').strip() or None
+        raw_image_url = request.form.get('image_url', '').strip() or None
         target = request.form.get('target', 'all').strip()
         send_push = request.form.get('send_push', '1') == '1'
 
         target_user_id = None
         if target != 'all' and target.isdigit():
             target_user_id = int(target)
+
+        # Prioritaskan gambar yang diunggah langsung dari komputer/HP
+        image_url = _resolve_public_static_url(raw_image_url)
+        uploaded_img = request.files.get('image_file')
+        if uploaded_img and uploaded_img.filename:
+            saved_url, img_err = _save_notification_image(uploaded_img)
+            if img_err:
+                flash(f'⚠️ {img_err}', 'danger')
+                return redirect(url_for('admin.notifications'))
+            image_url = saved_url
 
         if not title or not message:
             flash('Judul dan isi pesan notifikasi wajib diisi!', 'danger')
@@ -3971,6 +4041,7 @@ def notifications():
                 message=message,
                 type=n_type,
                 link=link,
+                image_url=image_url,
                 target_user_id=target_user_id,
                 is_broadcast=(target_user_id is None)
             )
@@ -3982,7 +4053,8 @@ def notifications():
                 fcm_st = get_fcm_status()
                 if fcm_st.get('configured'):
                     async_push_inapp_notification(notif, image_url=image_url)
-                    push_note = " & sedang dikirim ke status bar HP Android (FCM)!"
+                    img_tag = " (dengan gambar banner)" if image_url else ""
+                    push_note = f" & sedang dikirim ke status bar HP Android{img_tag}!"
                 else:
                     push_note = " (Push Android dilewati: Kunci Firebase belum dikonfigurasi)."
 
@@ -3993,10 +4065,12 @@ def notifications():
     all_notifs = Notification.query.order_by(Notification.created_at.desc()).limit(100).all()
     all_users = User.query.order_by(User.name.asc()).all()
     fcm_status = get_fcm_status()
+    sample_banner_url = _resolve_public_static_url('/static/img/notif-promo-sample.jpg')
     return render_template('admin/notifikasi.html',
                            notifications=all_notifs,
                            users=all_users,
-                           fcm_status=fcm_status)
+                           fcm_status=fcm_status,
+                           sample_banner_url=sample_banner_url)
 
 
 @admin_bp.route('/notifikasi/fcm-config', methods=['POST'])
@@ -4032,43 +4106,60 @@ def fcm_config():
 
 @admin_bp.route('/notifikasi/fcm-test', methods=['POST'])
 def fcm_test_push():
-    """Mengirim Push Notification uji coba langsung ke HP Android (topic ipay_all atau user tertentu)."""
+    """Mengirim Push Notification uji coba langsung ke HP Android (teks atau bergambar banner)."""
     from app.services.fcm_service import (
         send_push_to_topic,
         send_push_to_user,
         TOPIC_ALL_USERS,
         CHANNEL_GENERAL,
+        CHANNEL_PROMO,
     )
 
     target = request.form.get('test_target', 'all').strip()
-    title = request.form.get('test_title', '').strip() or '🔔 Tes Push Notification IPAY'
-    body = request.form.get('test_body', '').strip() or (
-        'Halo! Push Notification Android IPAY aktif dan terhubung sempurna. '
-        'Info update aplikasi, transaksi, saldo, promo, dan pengumuman akan langsung tampil di HP Anda.'
-    )
+    with_sample_image = request.form.get('with_sample_image', '0') == '1'
+    sample_img = _resolve_public_static_url('/static/img/notif-promo-sample.jpg') if with_sample_image else None
+
+    if with_sample_image:
+        title = request.form.get('test_title', '').strip() or '🎉 Promo Spesial IPAY — Top Up Makin Hemat!'
+        body = request.form.get('test_body', '').strip() or (
+            'Tarik notifikasi ini untuk melihat banner promo lengkap! '
+            'Top Up Pulsa, Data, DANA, GoPay, OVO & PLN 24 jam otomatis di IPAY.'
+        )
+        channel = CHANNEL_PROMO
+        link = '/kategori/emoney'
+    else:
+        title = request.form.get('test_title', '').strip() or '🔔 Tes Push Notification IPAY'
+        body = request.form.get('test_body', '').strip() or (
+            'Halo! Push Notification Android IPAY aktif dan terhubung sempurna. '
+            'Info update aplikasi, transaksi, saldo, promo, dan pengumuman akan langsung tampil di HP Anda.'
+        )
+        channel = CHANNEL_GENERAL
+        link = '/'
 
     if target != 'all' and target.isdigit():
         sent, info = send_push_to_user(
             int(target),
             title=title,
             body=body,
-            data={'type': 'info', 'action': 'open_url', 'link': '/'},
-            channel_id=CHANNEL_GENERAL,
+            data={'type': 'promo' if with_sample_image else 'info', 'action': 'open_url', 'link': link},
+            channel_id=channel,
+            image_url=sample_img,
         )
         if sent > 0:
-            flash(f'✅ Tes Push Notification terkirim ke User #{target}! ({info})', 'success')
+            flash(f'✅ Tes Push {"Bergambar " if with_sample_image else ""}terkirim ke User #{target}! ({info})', 'success')
         else:
-            flash(f'⚠️ Tes Push Notification gagal/tidak terkirim ke User #{target}: {info}', 'warning')
+            flash(f'⚠️ Tes Push gagal/tidak terkirim ke User #{target}: {info}', 'warning')
     else:
         ok, info = send_push_to_topic(
             TOPIC_ALL_USERS,
             title=title,
             body=body,
-            data={'type': 'info', 'action': 'open_url', 'link': '/'},
-            channel_id=CHANNEL_GENERAL,
+            data={'type': 'promo' if with_sample_image else 'info', 'action': 'open_url', 'link': link},
+            channel_id=channel,
+            image_url=sample_img,
         )
         if ok:
-            flash(f'✅ Tes Push Notification berhasil disiarkan ke seluruh HP Android (topic `{TOPIC_ALL_USERS}`)!', 'success')
+            flash(f'✅ Tes Push {"Bergambar " if with_sample_image else ""}berhasil disiarkan ke seluruh HP Android (topic `{TOPIC_ALL_USERS}`)!', 'success')
         else:
             flash(f'❌ Gagal mengirim Tes Push Notification: {info}', 'danger')
 

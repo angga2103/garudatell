@@ -257,6 +257,11 @@
                     </span>
                 </div>
                 
+                {% if n.image_url %}
+                <div style="margin: 8px 0 10px 0;">
+                    <img src="{{ n.image_url }}" alt="Banner Notifikasi" loading="lazy" style="width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; display: block;">
+                </div>
+                {% endif %}
                 <div class="notif-msg">{{ n.message }}</div>
                 
                 <div class="notif-card-footer">

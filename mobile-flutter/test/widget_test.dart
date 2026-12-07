@@ -1223,8 +1223,8 @@ void main() {
       expect(shift.totalSales, equals(600000.0)); // Omset total penjualan tidak terpotong
     });
 
-    test('AppConfig appVersion is updated to 2.3.5 matching pubspec.yaml', () {
-      expect(AppConfig.appVersion, equals('2.3.5'));
+    test('AppConfig appVersion is updated to 2.3.6 matching pubspec.yaml', () {
+      expect(AppConfig.appVersion, equals('2.3.6'));
     });
 
     test('NotificationTapAction parses app_update and deep-link payloads accurately', () {

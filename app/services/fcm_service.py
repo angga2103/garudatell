@@ -584,6 +584,7 @@ def async_push_inapp_notification(notif, image_url=None):
     target_user_id = getattr(notif, 'target_user_id', None)
     is_broadcast = getattr(notif, 'is_broadcast', target_user_id is None)
     notif_id = getattr(notif, 'id', '')
+    resolved_image_url = (image_url or getattr(notif, 'image_url', None) or '').strip() or None
 
     channel_id = _map_notification_channel(n_type, link)
     action = 'app_update' if '/download/apk' in str(link).lower() else 'open_url'
@@ -602,7 +603,7 @@ def async_push_inapp_notification(notif, image_url=None):
             body=message,
             data=data,
             channel_id=channel_id,
-            image_url=image_url,
+            image_url=resolved_image_url,
             dedup_key=f"notif_broadcast_{notif_id}_{title[:30]}",
         )
     else:
@@ -612,7 +613,7 @@ def async_push_inapp_notification(notif, image_url=None):
             body=message,
             data=data,
             channel_id=channel_id,
-            image_url=image_url,
+            image_url=resolved_image_url,
             dedup_key=f"notif_user_{target_user_id}_{notif_id}_{title[:30]}",
         )
 

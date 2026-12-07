@@ -1726,8 +1726,13 @@
                     {% else %}<i class="fas fa-bullhorn"></i>{% endif %}
                 </div>
 
-                <div style="flex: 1;">
+                <div style="flex: 1; min-width: 0;">
                     <div style="font-size: 13px; font-weight: 800; color: #1e293b; margin-bottom: 3px;">{{ n.title }}</div>
+                    {% if n.image_url %}
+                    <div style="margin: 6px 0 8px 0;">
+                        <img src="{{ n.image_url }}" alt="Banner Notifikasi" loading="lazy" style="width: 100%; max-height: 150px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; display: block;">
+                    </div>
+                    {% endif %}
                     <div class="notif-content-text" onclick="this.classList.toggle('expanded')" title="Klik untuk baca lengkap / ciutkan">{{ n.message }}</div>
                     
                     {% if n.link %}
