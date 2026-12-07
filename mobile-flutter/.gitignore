@@ -49,3 +49,6 @@ app.*.map.json
 
 # Heap dump files
 *.hprof
+
+# Firebase config (disuntikkan otomatis dari GitHub Secret saat build CI)
+android/app/google-services.json
