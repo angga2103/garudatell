@@ -26,6 +26,7 @@ class WebViewScreen extends StatefulWidget {
 
 class _WebViewScreenState extends State<WebViewScreen> {
   static const MethodChannel _contactPickerChannel = MethodChannel('com.garudatel.ipay/contact_picker');
+  static const MethodChannel _deepLinkChannel = MethodChannel('com.garudatel.ipay/deep_link');
   late final WebViewController _controller;
   int _loadingProgress = 0;
   bool _hasError = false;
@@ -39,6 +40,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
     super.initState();
     _initWebView();
     _initNotificationTapListener();
+    _initDeepLinkListener();
     // Minta izin notifikasi Android 13+ dengan aman SETELAH UI pertama selesai dirender
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(milliseconds: 1200), () {
@@ -47,6 +49,51 @@ class _WebViewScreenState extends State<WebViewScreen> {
         }
       });
     });
+  }
+
+  String? _resolveDeepLinkUrl(String? rawLink) {
+    final raw = (rawLink ?? '').trim();
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('https://ipay.my.id') || raw.startsWith('http://ipay.my.id')) {
+      return raw.replaceFirst('http://', 'https://');
+    }
+    if (raw.startsWith('ipay://')) {
+      final uri = Uri.tryParse(raw);
+      if (uri == null) return null;
+      final qPath = (uri.queryParameters['path'] ?? '').trim();
+      if (qPath.isNotEmpty) {
+        final cleanPath = qPath.startsWith('/') ? qPath : '/$qPath';
+        return '${AppConfig.baseUrl}$cleanPath';
+      }
+      if (uri.path.isNotEmpty && uri.path != '/') {
+        final q = uri.hasQuery ? '?${uri.query}' : '';
+        return '${AppConfig.baseUrl}${uri.path}$q';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _initDeepLinkListener() async {
+    _deepLinkChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onDeepLink') {
+        final url = _resolveDeepLinkUrl(call.arguments?.toString());
+        if (url != null && mounted) {
+          debugPrint('[DeepLink] Navigating live to: $url');
+          await _controller.loadRequest(Uri.parse(url));
+        }
+      }
+    });
+
+    try {
+      final initialRaw = await _deepLinkChannel.invokeMethod<String>('getInitialLink');
+      final url = _resolveDeepLinkUrl(initialRaw);
+      if (url != null && mounted) {
+        debugPrint('[DeepLink] Navigating initial link to: $url');
+        await _controller.loadRequest(Uri.parse(url));
+      }
+    } catch (e) {
+      debugPrint('[DeepLink] Initial link check skipped: $e');
+    }
   }
 
   void _initNotificationTapListener() {

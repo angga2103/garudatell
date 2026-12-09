@@ -130,6 +130,26 @@ class TestUplineOnDemandTopup(unittest.TestCase):
         res2 = c_down.get('/riwayat')
         self.assertIn(trx.ref_id, res2.get_data(as_text=True))
 
+    def test_05_android_assetlinks_and_web_to_apk_bridge(self):
+        # 1. Android App Links assetlinks.json returns valid SHA-256 & package_name
+        res_al = self.client.get('/.well-known/assetlinks.json')
+        self.assertEqual(res_al.status_code, 200)
+        al_data = res_al.get_json()
+        self.assertIsInstance(al_data, list)
+        self.assertEqual(al_data[0]['target']['package_name'], 'com.garudatel.ipay.mobile_flutter')
+        self.assertIn('66:D3:D4:F7:A9:EB:CD:DE:A2:36:F6:F0:8E:2B:7A:A0:10:18:7E:BF:39:04:43:4E:99:F8:EC:19:6F:01:1E:7F',
+                      al_data[0]['target']['sha256_cert_fingerprints'])
+
+        # 2. Unauthenticated browser visiting /mitra/topup/<id> gets Smart Open-in-App bridge instead of raw login redirect
+        res_bridge = self.client.get(
+            f'/mitra/topup/{self.downline.id}',
+            headers={'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/120.0.0.0 Mobile Safari/537.36'},
+        )
+        self.assertEqual(res_bridge.status_code, 200)
+        html = res_bridge.get_data(as_text=True)
+        self.assertIn('Buka di Aplikasi IPAY', html)
+        self.assertIn(f'ipay://open?path=/mitra/topup/{self.downline.id}', html)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

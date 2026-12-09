@@ -419,6 +419,21 @@ def create_app(test_config=None):
             response.headers['Retry-After'] = '300'
             return response
 
+    @app.route('/.well-known/assetlinks.json')
+    def android_assetlinks():
+        """Verifikasi Android App Links agar tautan https://ipay.my.id/... di WhatsApp otomatis membuka APK IPAY."""
+        from flask import jsonify
+        return jsonify([{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.garudatel.ipay.mobile_flutter",
+                "sha256_cert_fingerprints": [
+                    "66:D3:D4:F7:A9:EB:CD:DE:A2:36:F6:F0:8E:2B:7A:A0:10:18:7E:BF:39:04:43:4E:99:F8:EC:19:6F:01:1E:7F"
+                ]
+            }
+        }])
+
     @app.route('/maintenance')
     def maintenance_preview_route():
         from flask import session, render_template

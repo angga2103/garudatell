@@ -4232,19 +4232,31 @@ def api_fcm_unregister():
 
 
 @user_bp.route('/mitra/topup/<int:downline_id>', methods=['GET', 'POST'])
-@login_required
 def upline_topup_downline(downline_id):
     """
     Halaman On-Demand Top-Up Mitra (Upline -> Downline).
-    Tiket baru dibuat hanya ketika Upline benar-benar mengklik isi saldo:
-    1. Transfer Instan via Saldo Utama Upline (0 biaya, langsung masuk)
-    2. Buat Tiket Transfer DANA Otomatis (1 tiket kode unik on-demand)
+    - Jika dibuka di browser tanpa login (misal klik link dari WhatsApp), tampilkan jembatan 1-klik
+      untuk langsung membuka APK IPAY agar Upline tidak perlu login ulang di browser.
+    - Jika sudah login (di dalam APK IPAY atau browser aktif), langsung tampilkan halaman top-up.
     """
     from app.models.user import User
     from app.services.balance_notification_service import (
         create_single_upline_dana_ticket,
         transfer_balance_to_downline,
     )
+
+    if not current_user or not current_user.is_authenticated:
+        ua = (request.headers.get('User-Agent') or '')
+        if request.method == 'GET' and 'IPAY_NATIVE_APP' not in ua:
+            target_path = f"/mitra/topup/{downline_id}"
+            return render_template(
+                'user/open_app_bridge.html',
+                target_path=target_path,
+                target_url=f"https://ipay.my.id{target_path}",
+                deep_link=f"ipay://open?path={target_path}",
+            )
+        flash('Silakan masuk terlebih dahulu untuk mengakses halaman Isi Saldo Mitra.', 'info')
+        return redirect(url_for('user.profil'))
 
     downline = User.query.get_or_404(downline_id)
     if downline.upline_id != current_user.id:

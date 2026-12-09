@@ -59,6 +59,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ipay" />
             </intent-filter>
+            <!-- Android App Links: Buka tautan https://ipay.my.id/... dari WhatsApp langsung di APK IPAY -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/mitra" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/kategori" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/deposit" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/riwayat" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/mutasi" />
+                <data android:scheme="https" android:host="ipay.my.id" android:pathPrefix="/bantuan" />
+            </intent-filter>
         </activity>
         <!-- Konfigurasi Default Firebase Cloud Messaging (FCM) Android -->
         <meta-data

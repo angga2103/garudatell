@@ -15,10 +15,13 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var toneGenerator: ToneGenerator? = null
     private var pendingContactResult: MethodChannel.Result? = null
+    private var deepLinkChannel: MethodChannel? = null
+    private var initialDeepLink: String? = null
     private val CONTACT_PICKER_REQUEST_CODE = 9042
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initialDeepLink = extractDeepLink(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
@@ -27,6 +30,21 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val link = extractDeepLink(intent)
+        if (!link.isNullOrEmpty()) {
+            initialDeepLink = link
+            deepLinkChannel?.invokeMethod("onDeepLink", link)
+        }
+    }
+
+    private fun extractDeepLink(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        return intent.dataString
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -84,6 +102,17 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        deepLinkChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.garudatel.ipay/deep_link")
+        deepLinkChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "getInitialLink") {
+                val link = initialDeepLink
+                initialDeepLink = null
+                result.success(link)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")
