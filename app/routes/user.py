@@ -1144,7 +1144,7 @@ def profil():
             # =====================================================================
             # PENCEGATAN 1 AKUN 1 LOGIN AKTIF (SEBELUM MENGIRIMKAN KODE OTP)
             # =====================================================================
-            if user.is_session_active(timeout_hours=23):
+            if user.is_session_active():
                 is_same_device = bool(user.active_device_uuid and req_device_uuid and user.active_device_uuid == req_device_uuid)
                 if not is_same_device:
                     # JANGAN KIRIM KODE OTP DULU! Berikan peringatan konflik perangkat

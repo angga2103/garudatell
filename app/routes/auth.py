@@ -93,7 +93,8 @@ def auth_ajax():
             from app.services.tier_service import ensure_user_referral_code
             ensure_user_referral_code(new_user)
             
-            login_user(new_user)
+            session.permanent = True
+            login_user(new_user, remember=True)
             return jsonify({'status': 'success', 'message': 'Verifikasi berhasil! Mengalihkan...'})
             
         # ==========================================
@@ -272,7 +273,8 @@ def auth_ajax():
             ensure_user_referral_code(new_user)
             
             # Langsung otomatis login setelah daftar
-            login_user(new_user)
+            session.permanent = True
+            login_user(new_user, remember=True)
             return jsonify({'status': 'success', 'message': 'Pendaftaran berhasil! Mengalihkan...'})
 
         # ==========================================
@@ -286,7 +288,8 @@ def auth_ajax():
                 if not user.is_active:
                     return jsonify({'status': 'error', 'message': 'Akun Anda dinonaktifkan. Hubungi Admin.'})
                 
-                login_user(user)
+                session.permanent = True
+                login_user(user, remember=True)
                 return jsonify({'status': 'success', 'message': 'Login berhasil! Mengalihkan...'})
             else:
                 return jsonify({'status': 'error', 'message': 'Nomor WhatsApp atau Kata Sandi salah!'})

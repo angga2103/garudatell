@@ -107,9 +107,9 @@ def adopt_session_gracefully(user, req, sess):
         db.session.rollback()
         return None
 
-def is_session_expired_inactivity(user, timeout_hours=23):
-    """Memeriksa apakah sesi telah kedaluwarsa setelah tidak aktif selama timeout_hours (default 23 jam)."""
-    if not user.last_active_at:
+def is_session_expired_inactivity(user, timeout_hours=None):
+    """Sesi login bersifat permanen (tidak kadaluarsa otomatis karena inaktivitas kecuali timeout_hours diisi eksplisit)."""
+    if timeout_hours is None or not user.last_active_at:
         return False
     delta = datetime.utcnow() - user.last_active_at
     return delta.total_seconds() > timeout_hours * 3600

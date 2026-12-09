@@ -38,12 +38,14 @@ class User(db.Model, UserMixin):
     # Relasi Perangkat Kasir Terpercaya
     trusted_devices = db.relationship('TrustedDevice', backref='owner', lazy='dynamic', cascade='all, delete-orphan')
 
-    def is_session_active(self, timeout_hours=23):
-        """Memeriksa apakah sesi akun sedang aktif dalam batas inaktivitas (default 23 jam)."""
-        if not self.current_session_token or not self.last_active_at:
+    def is_session_active(self, timeout_hours=None):
+        """Memeriksa apakah sesi akun masih aktif (permanen selama token sesi masih berlaku)."""
+        if not self.current_session_token:
             return False
-        delta = datetime.utcnow() - self.last_active_at
-        return delta.total_seconds() < timeout_hours * 3600
+        if timeout_hours is not None and self.last_active_at:
+            delta = datetime.utcnow() - self.last_active_at
+            return delta.total_seconds() < timeout_hours * 3600
+        return True
 
     @property
     def last_active_at_wib(self):

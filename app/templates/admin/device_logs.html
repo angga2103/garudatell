@@ -17,7 +17,7 @@
                     Riwayat Sesi & Perangkat (1 Akun 1 Login)
                 </h3>
                 <p style="margin: 6px 0 0 0; font-size: 12.5px; color: #64748b; font-weight: 600;">
-                    Log komprehensif aktivitas login, pergantian HP darurat, pemutusan admin (Kick Out), dan auto-expiry 23 jam.
+                    Log komprehensif aktivitas login, pergantian HP darurat, pemutusan admin (Kick Out), dan keamanan perangkat (Sesi Aktif Permanen).
                 </p>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -47,7 +47,7 @@
                     <option value="LOGOUT" {% if event_filter == 'LOGOUT' %}selected{% endif %}>⚪ LOGOUT (Keluar)</option>
                     <option value="EMERGENCY_SWITCH" {% if event_filter == 'EMERGENCY_SWITCH' %}selected{% endif %}>🟠 EMERGENCY SWITCH (Ganti HP)</option>
                     <option value="ADMIN_KICKOUT" {% if event_filter == 'ADMIN_KICKOUT' %}selected{% endif %}>🔴 ADMIN KICKOUT (Diputus Admin)</option>
-                    <option value="AUTO_EXPIRED" {% if event_filter == 'AUTO_EXPIRED' %}selected{% endif %}>🔵 AUTO EXPIRED (23 Jam)</option>
+                    <option value="AUTO_EXPIRED" {% if event_filter == 'AUTO_EXPIRED' %}selected{% endif %}>🔵 AUTO EXPIRED (Riwayat Lama)</option>
                 </select>
             </div>
 
@@ -111,7 +111,7 @@
                             </span>
                         {% elif log.event_type == 'AUTO_EXPIRED' %}
                             <span style="background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 11px; display: inline-flex; align-items: center; gap: 5px;">
-                                <i class="fas fa-hourglass-end"></i> 23 JAM TIMEOUT
+                                <i class="fas fa-history"></i> EXPIRED (LAMA)
                             </span>
                         {% else %}
                             <span style="background: #f8fafc; color: #64748b; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">

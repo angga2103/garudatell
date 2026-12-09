@@ -6,6 +6,7 @@ from sqlalchemy.engine import Engine
 import os
 import secrets
 import logging
+from datetime import timedelta
 from logging.handlers import RotatingFileHandler
 
 @event.listens_for(Engine, "connect")
@@ -37,6 +38,8 @@ def create_app(test_config=None):
         'pool_recycle': 1800
     }
     app.config['SECRET_KEY'] = os.getenv('SECRET_KEY') or secrets.token_hex(32)
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=90)
+    app.config['REMEMBER_COOKIE_DURATION'] = timedelta(days=90)
     app.config['RATELIMIT_STORAGE_URI'] = os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
     app.config['TEMPLATES_AUTO_RELOAD'] = True
     
@@ -423,7 +426,7 @@ def create_app(test_config=None):
         is_admin = bool(session.get('admin_logged_in'))
         return render_template('maintenance.html', maintenance=get_maintenance_info(), store=get_store_settings(), is_admin_preview=is_admin)
 
-    # Middleware: Validasi 1 Akun 1 Login Aktif & Inaktivitas 23 Jam
+    # Middleware: Validasi 1 Akun 1 Login Aktif (Sesi Permanen Sampai Logout / Pindah HP / Kick Admin)
     @app.before_request
     def validate_single_session():
         # Jangan proses jika request asset statis, health check, webhook callback
@@ -433,10 +436,14 @@ def create_app(test_config=None):
         from flask_login import current_user, logout_user
         from flask import session, jsonify, redirect, flash
         from datetime import datetime
-        from app.services.session_service import adopt_session_gracefully, is_session_expired_inactivity, log_session_event
+        from app.services.session_service import adopt_session_gracefully
 
         # Hanya proses untuk akun pengguna (bukan Admin panel)
         if current_user and current_user.is_authenticated and hasattr(current_user, 'current_session_token'):
+            # Pastikan cookie sesi selalu bersifat permanen (90 hari) agar tidak terhapus saat WebView/browser ditutup
+            if not session.permanent:
+                session.permanent = True
+
             # 1. ADOPSI SESI MULUS (Zero Disruption untuk akun yang sedang login di produksi)
             if not current_user.current_session_token:
                 adopt_session_gracefully(current_user, request, session)
@@ -461,33 +468,7 @@ def create_app(test_config=None):
                 flash('Sesi Anda telah berakhir karena akun Anda aktif di perangkat lain.', 'warning')
                 return redirect('/profil')
 
-            # 3. CEK KEDALUWARSA INAKTIVITAS 23 JAM
-            if is_session_expired_inactivity(current_user, timeout_hours=23):
-                old_dev = current_user.active_device_name
-                old_ip = current_user.active_device_ip
-                log_session_event(
-                    user_id=current_user.id,
-                    phone=current_user.phone,
-                    event_type='AUTO_EXPIRED',
-                    device_name=old_dev,
-                    ip_address=old_ip,
-                    details='Sesi otomatis kedaluwarsa setelah 23 jam tanpa aktivitas'
-                )
-                current_user.current_session_token = None
-                current_user.last_active_at = None
-                current_user.active_device_uuid = None
-                db.session.commit()
-                logout_user()
-                session.pop('session_token', None)
-                if request.is_json or request.path.startswith('/api/') or request.path.startswith('/trx/'):
-                    return jsonify({
-                        'status': 'session_expired',
-                        'message': 'Sesi Anda telah berakhir setelah 23 jam tidak aktif.'
-                    }), 401
-                flash('Sesi Anda telah berakhir setelah 23 jam tidak aktif. Silakan masuk kembali.', 'info')
-                return redirect('/profil')
-
-            # 4. THROTTLED TIMESTAMP UPDATE (Update last_active_at maksimal 1x per 300 detik / 5 menit untuk cegah lock contention)
+            # 3. THROTTLED TIMESTAMP UPDATE (Update last_active_at maksimal 1x per 300 detik / 5 menit untuk cegah lock contention)
             now = datetime.utcnow()
             if not current_user.last_active_at or (now - current_user.last_active_at).total_seconds() > 300:
                 current_user.last_active_at = now
