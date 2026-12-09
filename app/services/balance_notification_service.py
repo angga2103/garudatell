@@ -225,30 +225,10 @@ def _build_low_balance_message_user(store_name, user_name, current_balance):
         f"Terima kasih banyak atas perhatiannya, semoga rezeki dan penjualan toko Kakak semakin berkah & melimpah! 🙏✨"
     )
 
-def _build_low_balance_message_upline(store_name, upline_name, user_name, user_phone, current_balance, option1=None, option2=None, dana_number=None, dana_name=None, expiry_time_str=None):
+def _build_low_balance_message_upline(store_name, upline_name, user_name, user_phone, current_balance, topup_url=None):
     bal_str = format_rupiah(current_balance)
     store_from = f" dari *{store_name}*" if store_name else ""
-    
-    topup_section = ""
-    if option1 and option2 and dana_number:
-        opt1_str = format_rupiah(option1)
-        opt2_str = format_rupiah(option2)
-        target_name = dana_name or "ANGGA DIAN PRATAMA PUTRA"
-        if not expiry_time_str:
-            expiry_dt = get_wib_now() + timedelta(hours=8)
-            expiry_time_str = expiry_dt.strftime('%H.%M WIB')
-
-        topup_section = (
-            f"\n\nAtau Kakak dapat langsung membantu melakukan pengisian saldo (Top-Up) untuk mitra tersebut via Transfer Tunai *DANA* Otomatis ke:\n"
-            f"📱 No. *DANA*: `{dana_number}`\n"
-            f"👤 A/N: *{target_name}*\n\n"
-            f"Pilih salah satu nominal berikut:\n"
-            f"🔹 Pilihan 1: *Rp {opt1_str}*\n"
-            f"🔹 Pilihan 2: *Rp {opt2_str}*\n\n"
-            f"⚡ *SISTEM AUTO OTOMATIS AKTIF:*\n"
-            f"Saldo akan *langsung otomatis masuk* ke akun mitra Anda dalam hitungan detik *tanpa harus kirim bukti transfer*, asalkan nominal yang Kakak transfer *sama persis sampai 3 digit angka terakhir*.\n\n"
-            f"⏰ *Batas Waktu:* Sebelum pukul *{expiry_time_str}* (nominal tiket otomatis diperbarui setelah batas waktu)."
-        )
+    link_str = topup_url or "https://ipay.my.id/deposit"
 
     return (
         f"Halo Kak *{upline_name}*, 😊\n\n"
@@ -257,8 +237,9 @@ def _build_low_balance_message_upline(store_name, upline_name, user_name, user_p
         f"👤 Nama: *{user_name}*\n"
         f"📱 No. WhatsApp: `{user_phone}`\n"
         f"💰 *Sisa Saldo:* *Rp {bal_str}* (di bawah batas Rp 100.000)\n\n"
-        f"Demi menjaga kelancaran transaksi penjualan toko mitra Anda serta kelangsungan bonus komisi kemitraan Anda, Kakak dapat mengingatkan mitra tersebut untuk segera melakukan isi saldo."
-        f"{topup_section}\n\n"
+        f"Agar transaksi toko mitra Kakak tetap lancar tanpa hambatan, Kakak dapat mengingatkan mitra untuk isi saldo *atau* langsung bantu isi saldo mitra secara praktis melalui tautan resmi berikut:\n"
+        f"👉 {link_str}\n\n"
+        f"Di halaman tersebut Kakak bebas memilih nominal (100rb, 250rb, 500rb, 1jt, atau nominal bebas) menggunakan *Saldo Utama* secara instan maupun *Transfer DANA Otomatis*.\n\n"
         f"Terima kasih atas peran aktif Kakak dalam membimbing jaringan kemitraan! 🚀🤝"
     )
 
@@ -290,6 +271,159 @@ def cleanup_expired_upline_tickets(max_hours=8):
     except Exception as e:
         db.session.rollback()
         logger.error(f"[CLEANUP EXPIRED TICKETS ERR]: {e}")
+
+
+def _get_upline_topup_url(downline_id: int) -> str:
+    import os
+    base = (os.getenv('PUBLIC_BASE_URL') or 'https://ipay.my.id').strip().rstrip('/')
+    return f"{base}/mitra/topup/{int(downline_id)}"
+
+
+def create_single_upline_dana_ticket(upline_user, downline_user, nominal):
+    """
+    Membuat 1 tiket deposit DANA Otomatis secara ON-DEMAND ketika Upline
+    benar-benar memilih mengisi saldo downline lewat Transfer DANA.
+    """
+    try:
+        from app.services.dana_mutasi_service import generate_unique_code
+        from app.services.setting_service import get_manual_deposit_settings
+        from app.models.transaction import Transaction
+        import uuid, time, random
+
+        nominal = int(float(nominal))
+        if nominal < 10000:
+            return False, "Minimal pengisian saldo mitra adalah Rp 10.000.", None
+
+        cleanup_expired_upline_tickets(max_hours=8)
+
+        depo_settings = get_manual_deposit_settings()
+        dest_number = depo_settings.get('dana_number') or "081775700114"
+        dest_name = depo_settings.get('dana_name') or "ANGGA DIAN PRATAMA PUTRA"
+
+        unique_code, total_transfer = generate_unique_code(nominal)
+        ref_id = f"DEP-DANA-{int(time.time())}{random.randint(100, 999)}"
+        pair_id = uuid.uuid4().hex[:8]
+        downline_label = getattr(downline_user, 'name', '') or f"#{downline_user.id}"
+
+        trx = Transaction(
+            ref_id=ref_id,
+            user_id=downline_user.id,
+            sku_code='DEPOSIT_MANUAL',
+            product_name=f"Top-up DANA Mitra ({downline_label})",
+            target_number=dest_number,
+            amount=float(total_transfer),
+            base_price=0.0,
+            payment_method='dana_auto',
+            payment_status='UNPAID',
+            status='PENDING',
+            is_prepaid=True,
+            sn=f"UPLINE_TOPUP:{upline_user.id}:{pair_id} | Nominal Pokok: Rp {nominal:,} | Kode Unik: {unique_code:03d} | Total: Rp {total_transfer:,} | Rek: {dest_number} a.n {dest_name} (DANA)"
+        )
+        db.session.add(trx)
+        db.session.commit()
+        return True, "Tiket Top-Up DANA Mitra berhasil dibuat.", trx
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"[UPLINE TOPUP ONDEMAND] Gagal membuat tiket: {e}")
+        return False, f"Gagal membuat tiket deposit: {e}", None
+
+
+def transfer_balance_to_downline(upline_user, downline_user, nominal):
+    """
+    Memindahkan saldo secara instan & atomic dari Saldo Utama Upline ke saldo Downline.
+    Menghasilkan catatan transaksi & mutasi bersih tanpa tiket PENDING.
+    """
+    from app.models.transaction import Transaction
+    from sqlalchemy import text
+    import time, random, uuid
+
+    try:
+        nominal = float(int(float(nominal)))
+    except Exception:
+        return False, "Nominal tidak valid.", None
+
+    if nominal < 10000:
+        return False, "Minimal transfer saldo ke mitra adalah Rp 10.000.", None
+    if not upline_user or not downline_user or upline_user.id == downline_user.id:
+        return False, "Data upline/downline tidak valid.", None
+    if downline_user.upline_id != upline_user.id:
+        return False, "Anda bukan upline terdaftar dari mitra ini.", None
+
+    try:
+        # Potong saldo upline secara atomic (mencegah race condition & saldo minus)
+        res = db.session.execute(
+            text("UPDATE user SET balance = balance - :amt WHERE id = :uid AND balance >= :amt"),
+            {'amt': nominal, 'uid': upline_user.id}
+        )
+        if res.rowcount == 0:
+            db.session.rollback()
+            return False, "Saldo Utama Anda tidak mencukupi untuk transfer ini.", None
+
+        # Tambahkan saldo downline secara atomic
+        db.session.execute(
+            text("UPDATE user SET balance = COALESCE(balance, 0) + :amt WHERE id = :did"),
+            {'amt': nominal, 'did': downline_user.id}
+        )
+
+        ref_base = f"TRF-MTR-{int(time.time())}{random.randint(100, 999)}"
+        pair_id = uuid.uuid4().hex[:8]
+        amt_int = int(nominal)
+
+        # 1. Catatan pengeluaran bersih untuk Upline (tercatat di Mutasi & Riwayat Upline)
+        trx_out = Transaction(
+            ref_id=f"{ref_base}-OUT",
+            user_id=upline_user.id,
+            sku_code='UPLINE_TRANSFER_OUT',
+            product_name=f"Transfer Saldo ke Mitra ({downline_user.name})",
+            target_number=downline_user.phone or '-',
+            amount=nominal,
+            base_price=nominal,
+            payment_method='SALDO',
+            payment_status='PAID',
+            status='SUCCESS',
+            is_prepaid=True,
+            sn=f"Transfer Saldo Instan ke Mitra #{downline_user.id} ({downline_user.name}) | Ref: {ref_base}"
+        )
+
+        # 2. Catatan pemasukan bersih untuk Downline (tercatat di Mutasi & Riwayat Downline)
+        trx_in = Transaction(
+            ref_id=ref_base,
+            user_id=downline_user.id,
+            sku_code='DEPOSIT_MANUAL',
+            product_name=f"Top-up Saldo dari Upline ({upline_user.name})",
+            target_number=downline_user.phone or '-',
+            amount=nominal,
+            base_price=0.0,
+            payment_method='SALDO_UPLINE',
+            payment_status='PAID',
+            status='SUCCESS',
+            is_prepaid=True,
+            sn=f"UPLINE_TOPUP:{upline_user.id}:{pair_id} | Transfer Saldo Instan Rp {amt_int:,} dari Upline {upline_user.name}"
+        )
+
+        db.session.add(trx_out)
+        db.session.add(trx_in)
+        db.session.commit()
+
+        db.session.refresh(upline_user)
+        db.session.refresh(downline_user)
+
+        # Kirim notifikasi WA & Push ke Upline + Downline di background
+        try:
+            send_upline_topup_success_notifications(
+                upline_id=upline_user.id,
+                downline_user=downline_user,
+                amount=nominal,
+                new_balance=float(downline_user.balance or 0.0),
+            )
+        except Exception:
+            pass
+
+        return True, f"Berhasil mengirim saldo Rp {amt_int:,} ke {downline_user.name}!", trx_in
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"[UPLINE TRANSFER ERR] {e}")
+        return False, f"Gagal memproses transfer saldo: {e}", None
 
 
 def create_upline_downline_deposit_tickets(downline_user, upline_user, amounts=(250000, 500000)):
@@ -460,17 +594,32 @@ def _dispatch_low_balance_worker(app, user_id, current_balance):
             except Exception:
                 pass
 
-            # 2. Kirim ke Upline jika ada
+            # 2. Kirim ke Upline jika ada (TANPA auto-create tiket PENDING di database)
             if upline_id:
                 upline = db.session.get(User, int(upline_id))
                 if upline and upline.phone:
-                    opt1, opt2, d_num, d_name = create_upline_downline_deposit_tickets(user, upline)
+                    topup_url = _get_upline_topup_url(user.id)
                     msg_upline = _build_low_balance_message_upline(
                         store_name, upline.name, u_name, u_phone, current_balance,
-                        option1=opt1, option2=opt2, dana_number=d_num, dana_name=d_name
+                        topup_url=topup_url
                     )
                     ok_upline = kirim_wa(upline.phone, msg_upline)
                     logger.info(f"[WA LOW BAL ALERT] Kirim ke Upline #{upline.id} ({upline.phone}): {'Sukses' if ok_upline else 'Gagal'}")
+
+                    # Kirim Push Notification Android ke HP Upline
+                    try:
+                        from app.services.fcm_service import async_send_push_to_user, CHANNEL_TRANSACTIONS
+                        bal_fmt = format_rupiah(current_balance)
+                        async_send_push_to_user(
+                            user_id=upline.id,
+                            title=f"⚠️ Saldo Mitra {u_name} Minim (Rp {bal_fmt})",
+                            body=f"Sisa saldo {u_name} di bawah Rp 100.000. Ketuk untuk bantu isi saldo mitra secara instan.",
+                            data={'type': 'balance', 'action': 'open_url', 'link': f'/mitra/topup/{user.id}'},
+                            channel_id=CHANNEL_TRANSACTIONS,
+                            dedup_key=f"upline_low_bal_{upline.id}_{user.id}",
+                        )
+                    except Exception:
+                        pass
 
         except Exception as e:
             logger.error(f"[WA LOW BAL ALERT] Error saat mengirim alert saldo minim: {e}")
@@ -604,18 +753,32 @@ def scan_and_notify_all_low_balance_users(force_all=False):
             except Exception:
                 pass
 
-            # 2. Kirim WA ke Upline jika ada
+            # 2. Kirim WA & Push ke Upline jika ada (TANPA auto-create tiket PENDING di database)
             if u.upline and u.upline.phone:
                 try:
-                    opt1, opt2, d_num, d_name = create_upline_downline_deposit_tickets(u, u.upline)
+                    topup_url = _get_upline_topup_url(u.id)
                     msg_upline = _build_low_balance_message_upline(
                         store_name, u.upline.name, u.name, u.phone, cur_bal,
-                        option1=opt1, option2=opt2, dana_number=d_num, dana_name=d_name
+                        topup_url=topup_url
                     )
                     ok_upline = kirim_wa(u.upline.phone, msg_upline)
                     if ok_upline:
                         notified_uplines += 1
                         logger.info(f"[SCAN LOW BAL] WA terkirim ke Upline #{u.upline.id} ({u.upline.phone})")
+
+                    try:
+                        from app.services.fcm_service import async_send_push_to_user, CHANNEL_TRANSACTIONS
+                        bal_fmt = format_rupiah(cur_bal)
+                        async_send_push_to_user(
+                            user_id=u.upline.id,
+                            title=f"⚠️ Saldo Mitra {u.name} Minim (Rp {bal_fmt})",
+                            body=f"Sisa saldo {u.name} di bawah Rp 100.000. Ketuk untuk bantu isi saldo mitra secara instan.",
+                            data={'type': 'balance', 'action': 'open_url', 'link': f'/mitra/topup/{u.id}'},
+                            channel_id=CHANNEL_TRANSACTIONS,
+                            dedup_key=f"upline_low_bal_{u.upline.id}_{u.id}",
+                        )
+                    except Exception:
+                        pass
                 except Exception as e_up:
                     logger.error(f"[SCAN LOW BAL] Gagal kirim ke upline #{u.upline.id} ({u.upline.phone}): {e_up}")
 

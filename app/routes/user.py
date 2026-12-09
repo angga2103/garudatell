@@ -827,7 +827,10 @@ def riwayat():
                 Transaction.status == 'SUCCESS'
             )
         )
-        upline_condition = Transaction.sn.like(upline_pattern)
+        upline_condition = and_(
+            Transaction.sn.like(upline_pattern),
+            Transaction.status.in_(['PENDING', 'SUCCESS'])
+        )
         query = Transaction.query.filter(or_(downline_condition, upline_condition))
         
         start_date = request.args.get('start_date')
@@ -4226,6 +4229,60 @@ def api_fcm_unregister():
     except Exception as e:
         db.session.rollback()
         return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+@user_bp.route('/mitra/topup/<int:downline_id>', methods=['GET', 'POST'])
+@login_required
+def upline_topup_downline(downline_id):
+    """
+    Halaman On-Demand Top-Up Mitra (Upline -> Downline).
+    Tiket baru dibuat hanya ketika Upline benar-benar mengklik isi saldo:
+    1. Transfer Instan via Saldo Utama Upline (0 biaya, langsung masuk)
+    2. Buat Tiket Transfer DANA Otomatis (1 tiket kode unik on-demand)
+    """
+    from app.models.user import User
+    from app.services.balance_notification_service import (
+        create_single_upline_dana_ticket,
+        transfer_balance_to_downline,
+    )
+
+    downline = User.query.get_or_404(downline_id)
+    if downline.upline_id != current_user.id:
+        flash('Akses ditolak. Akun ini bukan mitra/downline terdaftar Anda.', 'danger')
+        return redirect(url_for('user.dashboard'))
+
+    if request.method == 'POST':
+        method = (request.form.get('method') or 'saldo').strip().lower()
+        raw_nominal = (request.form.get('nominal') or '0').replace('.', '').replace(',', '').strip()
+        try:
+            nominal = int(float(raw_nominal))
+        except Exception:
+            nominal = 0
+
+        if nominal < 10000:
+            flash('Minimal pengisian saldo mitra adalah Rp 10.000.', 'warning')
+            return redirect(url_for('user.upline_topup_downline', downline_id=downline.id))
+
+        if method == 'dana_auto':
+            ok, msg, trx = create_single_upline_dana_ticket(current_user, downline, nominal)
+            if ok and trx:
+                return redirect(url_for('trx.invoice', ref_id=trx.ref_id))
+            flash(msg or 'Gagal membuat tiket DANA Otomatis.', 'danger')
+            return redirect(url_for('user.upline_topup_downline', downline_id=downline.id))
+        else:
+            ok, msg, _ = transfer_balance_to_downline(current_user, downline, nominal)
+            if ok:
+                flash(f'✅ {msg}', 'success')
+                return redirect(url_for('user.informasi'))
+            flash(f'❌ {msg}', 'danger')
+            return redirect(url_for('user.upline_topup_downline', downline_id=downline.id))
+
+    return render_template(
+        'user/upline_topup.html',
+        downline=downline,
+        upline=current_user,
+    )
+
 
 
 

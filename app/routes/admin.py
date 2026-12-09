@@ -544,7 +544,24 @@ def transactions():
         end_utc = (start_utc + timedelta(days=1)) - timedelta(microseconds=1)
         end_date_raw = start_date_raw
 
+    try:
+        from app.services.balance_notification_service import cleanup_expired_upline_tickets
+        cleanup_expired_upline_tickets(max_hours=8)
+    except Exception:
+        pass
+
     query = Transaction.query.outerjoin(User, Transaction.user_id == User.id)
+
+    # Sembunyikan tiket penawaran UPLINE_TOPUP yang belum dibayar / dibatalkan dari view default
+    # agar Pusat Transaksi Admin tetap bersih dan hanya menampilkan transaksi/deposit nyata.
+    if not search_q and not status_filter:
+        query = query.filter(
+            db.or_(
+                Transaction.sn.is_(None),
+                db.not_(Transaction.sn.like('%UPLINE_TOPUP:%')),
+                Transaction.status == 'SUCCESS'
+            )
+        )
 
     if search_q:
         search_pattern = f"%{search_q}%"
