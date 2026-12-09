@@ -344,10 +344,29 @@ def transfer_balance_to_downline(upline_user, downline_user, nominal):
 
     if nominal < 10000:
         return False, "Minimal transfer saldo ke mitra adalah Rp 10.000.", None
+    if nominal > 50000000:
+        return False, "Maksimal transfer saldo mitra per transaksi adalah Rp 50.000.000.", None
     if not upline_user or not downline_user or upline_user.id == downline_user.id:
         return False, "Data upline/downline tidak valid.", None
     if downline_user.upline_id != upline_user.id:
         return False, "Anda bukan upline terdaftar dari mitra ini.", None
+
+    # Cegah double-click / submit ganda dalam 10 detik untuk nominal & tujuan identik
+    try:
+        recent_cutoff = datetime.utcnow() - timedelta(seconds=10)
+        dup_trx = Transaction.query.filter(
+            Transaction.user_id == downline_user.id,
+            Transaction.sku_code == 'DEPOSIT_MANUAL',
+            Transaction.payment_method == 'SALDO_UPLINE',
+            Transaction.status == 'SUCCESS',
+            Transaction.amount == nominal,
+            Transaction.created_at >= recent_cutoff,
+            Transaction.sn.like(f"UPLINE_TOPUP:{upline_user.id}:%")
+        ).first()
+        if dup_trx:
+            return False, "Transfer dengan nominal yang sama baru saja diproses. Tunggu 10 detik jika ingin mengirim ulang.", None
+    except Exception:
+        pass
 
     try:
         # Potong saldo upline secara atomic (mencegah race condition & saldo minus)
@@ -408,14 +427,36 @@ def transfer_balance_to_downline(upline_user, downline_user, nominal):
         db.session.refresh(upline_user)
         db.session.refresh(downline_user)
 
-        # Kirim notifikasi WA & Push ke Upline + Downline di background
+        # Kirim notifikasi WA & Push ke Upline + Downline secara non-blocking agar respon instan
         try:
-            send_upline_topup_success_notifications(
-                upline_id=upline_user.id,
-                downline_user=downline_user,
-                amount=nominal,
-                new_balance=float(downline_user.balance or 0.0),
-            )
+            app_obj = current_app._get_current_object()
+            upline_id_val = upline_user.id
+            downline_id_val = downline_user.id
+            new_bal_val = float(downline_user.balance or 0.0)
+            if app_obj.config.get('TESTING'):
+                send_upline_topup_success_notifications(
+                    upline_id=upline_id_val,
+                    downline_user=downline_user,
+                    amount=nominal,
+                    new_balance=new_bal_val,
+                )
+            else:
+                def _bg_notify(app_ref, up_id, dn_id, amt, bal):
+                    with app_ref.app_context():
+                        dn_obj = db.session.get(User, int(dn_id))
+                        if dn_obj:
+                            send_upline_topup_success_notifications(
+                                upline_id=up_id,
+                                downline_user=dn_obj,
+                                amount=amt,
+                                new_balance=bal,
+                            )
+
+                threading.Thread(
+                    target=_bg_notify,
+                    args=(app_obj, upline_id_val, downline_id_val, nominal, new_bal_val),
+                    daemon=True,
+                ).start()
         except Exception:
             pass
 

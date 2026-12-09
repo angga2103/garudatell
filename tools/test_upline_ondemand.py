@@ -107,6 +107,15 @@ class TestUplineOnDemandTopup(unittest.TestCase):
         ok_fail, _, _ = transfer_balance_to_downline(self.upline, self.downline, 9999999)
         self.assertFalse(ok_fail)
 
+        # Duplicate identical transfer within 10 seconds is blocked (anti-double-click)
+        ok_dup, dup_msg, _ = transfer_balance_to_downline(self.upline, self.downline, 150000)
+        self.assertFalse(ok_dup)
+        self.assertIn('baru saja diproses', dup_msg)
+
+        # Exceeding max single transfer cap (50jt) is blocked
+        ok_cap, _, _ = transfer_balance_to_downline(self.upline, self.downline, 60000000)
+        self.assertFalse(ok_cap)
+
     def test_04_downline_riwayat_hides_pending_or_cancelled_upline_tickets(self):
         # Simulate upline clicking DANA Auto (1 ticket created) then cancelling/not paying
         ok, _, trx = create_single_upline_dana_ticket(self.upline, self.downline, 200000)

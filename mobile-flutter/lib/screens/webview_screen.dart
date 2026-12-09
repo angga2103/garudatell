@@ -55,17 +55,25 @@ class _WebViewScreenState extends State<WebViewScreen> {
     final raw = (rawLink ?? '').trim();
     if (raw.isEmpty) return null;
     if (raw.startsWith('https://ipay.my.id') || raw.startsWith('http://ipay.my.id')) {
-      return raw.replaceFirst('http://', 'https://');
+      final parsed = Uri.tryParse(raw);
+      if (parsed != null && parsed.host == 'ipay.my.id') {
+        return parsed.replace(scheme: 'https').toString();
+      }
+      return null;
     }
     if (raw.startsWith('ipay://')) {
       final uri = Uri.tryParse(raw);
       if (uri == null) return null;
       final qPath = (uri.queryParameters['path'] ?? '').trim();
       if (qPath.isNotEmpty) {
+        if (qPath.contains('://') || qPath.startsWith('//') || qPath.contains('\\')) {
+          return null;
+        }
         final cleanPath = qPath.startsWith('/') ? qPath : '/$qPath';
         return '${AppConfig.baseUrl}$cleanPath';
       }
       if (uri.path.isNotEmpty && uri.path != '/') {
+        if (uri.path.startsWith('//') || uri.path.contains('\\')) return null;
         final q = uri.hasQuery ? '?${uri.query}' : '';
         return '${AppConfig.baseUrl}${uri.path}$q';
       }
@@ -130,12 +138,12 @@ class _WebViewScreenState extends State<WebViewScreen> {
     }
 
     if (link.startsWith('http://') || link.startsWith('https://')) {
-      if (link.contains('ipay.my.id')) {
-        await _controller.loadRequest(Uri.parse(link));
-      } else {
-        final extUri = Uri.parse(link);
-        if (await canLaunchUrl(extUri)) {
-          await launchUrl(extUri, mode: LaunchMode.externalApplication);
+      final parsed = Uri.tryParse(link);
+      if (parsed != null && (parsed.host == 'ipay.my.id' || parsed.host == 'www.ipay.my.id')) {
+        await _controller.loadRequest(parsed.replace(scheme: 'https'));
+      } else if (parsed != null) {
+        if (await canLaunchUrl(parsed)) {
+          await launchUrl(parsed, mode: LaunchMode.externalApplication);
         }
       }
       return;
